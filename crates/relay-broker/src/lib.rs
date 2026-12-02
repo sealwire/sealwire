@@ -3406,7 +3406,9 @@ async fn websocket(
     }
 
     let read_limit = state.hardening.config.max_ws_read_bytes();
-    ws.max_message_size(read_limit)
+    // Sockets idle for hours; the 128 KiB default would be zero-filled and held by each one.
+    ws.read_buffer_size(4 * 1024)
+        .max_message_size(read_limit)
         .max_frame_size(read_limit)
         .on_upgrade(move |socket| handle_socket(state, socket, remote_addr, channel_id, query))
 }
