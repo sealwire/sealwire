@@ -74,7 +74,7 @@ async fn truncate_all(pool: &PgPool) {
         "public_client_identities",
         "public_relay_registrations",
     ] {
-        sqlx::query(&format!("DELETE FROM {table}"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("DELETE FROM {table}")))
             .execute(pool)
             .await
             .expect("truncate table");
@@ -821,7 +821,7 @@ async fn postgres_save_and_reload_both_failing_arms_forced_reload() {
         "public_client_identities",
         "public_relay_registrations",
     ] {
-        sqlx::query(&format!("DROP TABLE {table}"))
+        sqlx::query(sqlx::AssertSqlSafe(format!("DROP TABLE {table}")))
             .execute(&pool)
             .await
             .expect("drop table");
@@ -1692,7 +1692,7 @@ async fn postgres_probe_gates_the_reload_on_a_miss() {
 /// hash; the probe then scanned every row per unknown bearer (~30ms at 50k rows).
 #[tokio::test]
 async fn postgres_probe_uses_the_superseded_index_under_a_generic_plan() {
-    use sqlx::{Connection as _, Executor as _, Row as _};
+    use sqlx::{AssertSqlSafe, Connection as _, Executor as _, Row as _};
     let Some((url, _serial)) = test_url().await else {
         eprintln!("skipping: set RELAY_BROKER_TEST_POSTGRES_URL to a disposable DB");
         return;
@@ -1721,7 +1721,7 @@ async fn postgres_probe_uses_the_superseded_index_under_a_generic_plan() {
             format!("ANALYZE {table}"),
         ];
         for statement in setup {
-            conn.execute(statement.as_str())
+            conn.execute(AssertSqlSafe(statement))
                 .await
                 .expect("set up probe table");
         }
@@ -1734,13 +1734,10 @@ async fn postgres_probe_uses_the_superseded_index_under_a_generic_plan() {
         ("device_probe", "public_device_grants"),
         ("client_probe", "public_client_identities"),
     ] {
-        conn.execute(
-            format!(
-                "PREPARE {name}(text, text, bigint) AS {}",
-                superseded_probe_sql(table)
-            )
-            .as_str(),
-        )
+        conn.execute(AssertSqlSafe(format!(
+            "PREPARE {name}(text, text, bigint) AS {}",
+            superseded_probe_sql(table)
+        )))
         .await
         .expect("prepare probe");
         // Arguments are SQL expressions, so the fixture's hashes are rebuilt in place.
@@ -1750,7 +1747,7 @@ async fn postgres_probe_uses_the_superseded_index_under_a_generic_plan() {
             )
         };
         let plan = conn
-            .fetch_all(format!("EXPLAIN {}", run("repeat('f', 64)")).as_str())
+            .fetch_all(AssertSqlSafe(format!("EXPLAIN {}", run("repeat('f', 64)"))))
             .await
             .expect("explain probe")
             .iter()
@@ -1778,7 +1775,7 @@ async fn postgres_probe_uses_the_superseded_index_under_a_generic_plan() {
             ("repeat('f', 64)", false, "an unknown hash"),
         ] {
             let found = conn
-                .fetch_one(run(hash).as_str())
+                .fetch_one(AssertSqlSafe(run(hash)))
                 .await
                 .expect("run probe")
                 .get::<bool, _>(0);

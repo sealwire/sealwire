@@ -34,7 +34,7 @@ use relay_util::{sha256_hex, trimmed_option_string};
 use serde::{Deserialize, Serialize};
 use sqlx::{
     postgres::{PgPoolOptions, PgRow},
-    PgPool, Row,
+    AssertSqlSafe, PgPool, Row,
 };
 use tokio::{
     fs,
@@ -2652,9 +2652,11 @@ impl PublicControlPersistence {
                     .acquire_timeout(db_cfg.acquire_timeout)
                     .after_connect(move |connection, _metadata| {
                         Box::pin(async move {
-                            sqlx::query(&format!("SET statement_timeout = {query_timeout_ms}"))
-                                .execute(connection)
-                                .await?;
+                            sqlx::query(AssertSqlSafe(format!(
+                                "SET statement_timeout = {query_timeout_ms}"
+                            )))
+                            .execute(connection)
+                            .await?;
                             Ok(())
                         })
                     })
@@ -2855,7 +2857,8 @@ impl PublicControlPersistence {
                     serde_json::json!([{ "refresh_token_hash": token_hash }]).to_string();
                 let now = u64_to_i64(now, "now")?;
                 gate.run_spare(async {
-                    let probe = sqlx::query_scalar::<_, bool>(&query).bind(token_hash);
+                    let probe =
+                        sqlx::query_scalar::<_, bool>(AssertSqlSafe(query)).bind(token_hash);
                     let probe = match kind {
                         CredentialKind::Relay | CredentialKind::ClientId => probe,
                         CredentialKind::Device | CredentialKind::Client => {
@@ -3485,9 +3488,9 @@ async fn initialize_postgres_public_control_schema(pool: &PgPool) -> Result<(), 
     // Vec<SupersededToken>; NULL/absent = empty). ADD COLUMN IF NOT EXISTS keeps
     // pre-existing deployments loadable without a schema-version bump.
     for table in ["public_client_identities", "public_device_grants"] {
-        sqlx::query(&format!(
+        sqlx::query(AssertSqlSafe(format!(
             "ALTER TABLE {table} ADD COLUMN IF NOT EXISTS superseded_tokens TEXT"
-        ))
+        )))
         .execute(pool)
         .await
         .map_err(|error| format!("failed to add superseded_tokens to {table}: {error}"))?;
@@ -3621,12 +3624,15 @@ async fn build_superseded_index(conn: &mut sqlx::PgConnection, table: &str) -> R
         SupersededIndexStep::Build => {}
     }
     info!(table, "building the superseded-token index concurrently");
-    conn.execute(
-        format!("SET statement_timeout = '{SUPERSEDED_INDEX_BUILD_TIMEOUT_SECS}s'").as_str(),
-    )
+    conn.execute(AssertSqlSafe(format!(
+        "SET statement_timeout = '{SUPERSEDED_INDEX_BUILD_TIMEOUT_SECS}s'"
+    )))
     .await
     .map_err(|error| format!("failed to lift the timeout for {table}_superseded_idx: {error}"))?;
-    if let Err(error) = conn.execute(superseded_index_sql(table).as_str()).await {
+    if let Err(error) = conn
+        .execute(AssertSqlSafe(superseded_index_sql(table)))
+        .await
+    {
         return Err(format!(
             "{error}; {}",
             superseded_index_instructions(table, "could not be built")
@@ -3988,7 +3994,7 @@ async fn rotate_or_delete_credential(
     } else {
         format!("DELETE FROM {table} WHERE refresh_token_hash = $1")
     };
-    let query = sqlx::query(&sql).bind(old_hash);
+    let query = sqlx::query(AssertSqlSafe(sql)).bind(old_hash);
     let query = match replacement {
         Some(hash) => query.bind(hash),
         None => query,
