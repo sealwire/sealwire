@@ -41,7 +41,7 @@ export function LocalTranscriptPanel({
 }) {
   // Filtered HERE, before the scroll bookkeeping below — a withdrawn row must
   // not anchor "latest user message" scrolling any more than it may render.
-  const [terminalMode, setTerminalMode, waitForInitialReply] = useTerminalMode(activeThreadId, "local", session?.native_terminal_providers?.includes(session?.provider) === true, session?.active_turn_id);
+  const [terminalMode, waitForInitialReply] = useTerminalMode(activeThreadId, "local", session?.native_terminal_providers?.includes(session?.provider) === true, session?.active_turn_id);
   const entries = visibleTranscriptEntries(terminalMode ? workflowEntries(rawEntries) : rawEntries);
   const loaderRef = useRef(null);
   // Ref-latched so a changing onLoadOlderTranscript identity never forces the
@@ -117,6 +117,9 @@ export function LocalTranscriptPanel({
       details: [t("Retrying automatically.")],
       title: t("Couldn't load this conversation"),
     });
+  } else if (terminalMode && !entries.length && !approval) {
+    // Chat rows live in the terminal, so an empty list here is normal, not "no messages".
+    content = h(React.Fragment);
   } else if (!entries.length && viewOnly && viewOnlyLoaded) {
     content = h(ConversationEmptyState, {
       badge: viewOnlyReviewView ? t("Review") : t("Read-only"),
@@ -193,5 +196,5 @@ export function LocalTranscriptPanel({
   });
 
   return h(SessionPresentation, { threadId: viewingConversation ? activeThreadId : null, provider: session?.provider, nativeTerminalProviders: session?.native_terminal_providers,
-    activeTurnId: session?.active_turn_id, waitForInitialReply, transport: terminalTransport, terminalMode, onTerminalMode: setTerminalMode }, content);
+    activeTurnId: session?.active_turn_id, waitForInitialReply, transport: terminalTransport, terminalMode }, content);
 }

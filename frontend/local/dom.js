@@ -116,6 +116,7 @@ export const sessionDetailsPath = document.querySelector("#session-details-path"
 export const overviewSecurityBadges = document.querySelector("#overview-security-badges");
 export const controlBanner = document.querySelector("#control-banner");
 export const composerSettingsMount = document.querySelector("#composer-settings-mount");
+export const composerCollapseMount = document.querySelector("#composer-collapse-mount");
 export const controlSummary = document.querySelector("#control-summary");
 export const controlHint = document.querySelector("#control-hint");
 export const pendingActionBanner = document.querySelector("#pending-action-banner");

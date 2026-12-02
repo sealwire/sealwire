@@ -101,6 +101,22 @@ async function showSidebar(page) {
     await page.locator("#open-start-session-dialog").waitFor({ state: "visible" });
   }
 }
+// What is actually on screen, not the DOM: a collapsed box is clipped, not removed.
+async function composerState(page) {
+  return page.evaluate(() => {
+    const box = document.querySelector("#message-input").getBoundingClientRect();
+    const toggle = document.querySelector("#composer-collapse-mount .composer-collapse-toggle");
+    const send = document.querySelector("#send-button").getBoundingClientRect();
+    return {
+      boxVisible: box.width > 40 && box.height > 10,
+      sendVisible: send.width > 0,
+      toggle: toggle ? { expanded: toggle.getAttribute("aria-expanded"), text: toggle.textContent, visible: toggle.getBoundingClientRect().width > 0 } : null,
+      switchOnPage: document.querySelectorAll(".session-presentation [aria-pressed]").length,
+      formHeight: Math.round(document.querySelector("#message-form .composer-inner").getBoundingClientRect().height),
+      caretInBox: document.activeElement?.id === "message-input",
+    };
+  });
+}
 async function runCase(browser, origin, mobile, locale) {
   const context = await browser.newContext({ locale, serviceWorkers: "block", viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, isMobile: mobile, hasTouch: mobile });
   const page = await context.newPage();
@@ -143,6 +159,34 @@ async function runCase(browser, origin, mobile, locale) {
     assert.equal(calls.starts[0].sandbox, "danger-full-access");
     assert.equal(calls.starts[0].initial_prompt, mobile ? "Initial prompt exactly once" : null);
     assert.equal(calls.opens[0].thread_id, "created-1");
+    const expandLabel = locale.startsWith("zh") ? "展开输入框" : "Expand message box";
+    const collapseLabel = locale.startsWith("zh") ? "收起输入框" : "Collapse message box";
+    const inTerminal = await composerState(page);
+    assert.equal(inTerminal.switchOnPage, 0, "switching view lives in the menus, not on the page");
+    // A phone keeps the box open: typing into the terminal there is the harder way in.
+    assert.equal(inTerminal.boxVisible, mobile, JSON.stringify(inTerminal));
+    // Keys typed now must not land in a box nobody can see.
+    if (!inTerminal.boxVisible) assert.equal(inTerminal.caretInBox, false, "a collapsed box must not keep the caret");
+    assert.equal(inTerminal.sendVisible, mobile, JSON.stringify(inTerminal));
+    assert.deepEqual(inTerminal.toggle, { expanded: String(mobile), text: mobile ? collapseLabel : expandLabel, visible: true });
+    await page.screenshot({ path: path.join(os.tmpdir(), `sealwire-terminal-composer-${mobile ? "phone" : "desktop"}-${locale}.png`) });
+    await page.locator("#composer-collapse-mount .composer-collapse-toggle").click();
+    const toggled = await composerState(page);
+    assert.equal(toggled.boxVisible, !mobile, JSON.stringify(toggled));
+    assert.equal(toggled.toggle.expanded, String(!mobile));
+    if (!mobile) {
+      assert.equal(await page.evaluate(() => document.activeElement?.id), "message-input", "opening the box puts the caret in it");
+      await page.screenshot({ path: path.join(os.tmpdir(), `sealwire-terminal-composer-expanded-${locale}.png`) });
+      await page.locator("#composer-collapse-mount .composer-collapse-toggle").click();
+      assert.equal((await composerState(page)).boxVisible, false);
+      // Focus reaching the hidden box (a prefill, Tab) opens it again.
+      await page.locator("#message-input").focus();
+      await page.waitForFunction(() => document.querySelector("#message-input").getBoundingClientRect().height > 10);
+      await page.locator("#composer-collapse-mount .composer-collapse-toggle").click();
+      assert.ok(inTerminal.formHeight < toggled.formHeight, `${inTerminal.formHeight} < ${toggled.formHeight}`);
+    } else {
+      await page.locator("#composer-collapse-mount .composer-collapse-toggle").click();
+    }
     const conversationLabel = locale.startsWith("zh") ? "在对话中打开" : "Open in conversation";
     await page.locator('.session-tab[data-thread-id="created-1"] .provider-terminal-badge').waitFor();
     await page.locator('.session-tab[data-thread-id="created-1"]').click({ button: "right" });
@@ -152,11 +196,16 @@ async function runCase(browser, origin, mobile, locale) {
     await page.screenshot({ path: path.join(os.tmpdir(), `sealwire-terminal-tab-menu-${locale}.png`) });
     await page.getByRole("menuitem", { name: conversationLabel, exact: true }).click();
     await page.locator('.session-presentation[data-session-mode="conversation"]').waitFor();
+    const inConversation = await composerState(page);
+    assert.equal(inConversation.boxVisible, true, JSON.stringify(inConversation));
+    assert.equal(inConversation.toggle, null, "only terminal mode collapses the box");
     assert.equal(await page.locator('.session-tab[data-thread-id="created-1"] .provider-terminal-badge').count(), 0);
     await page.locator('.session-tab[data-thread-id="created-1"]').click({ button: "right" });
     const terminalLabel = locale.startsWith("zh") ? "在终端中打开" : "Open in terminal";
     await page.getByRole("menuitem", { name: terminalLabel, exact: true }).click();
     await page.locator('.session-presentation[data-session-mode="terminal"]').waitFor();
+    await page.waitForFunction(() => document.querySelector("#composer-collapse-mount .composer-collapse-toggle"));
+    assert.equal((await composerState(page)).boxVisible, mobile, "re-entering terminal mode starts collapsed again");
     await showSidebar(page);
     await page.locator("#open-start-session-dialog").click();
     await choose(page, "codex", "terminal", "gpt-6-luna");

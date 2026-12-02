@@ -23,6 +23,7 @@ import {
   sessionDetailsPath,
   composerQuoteMount,
   composerSettingsMount,
+  composerCollapseMount,
   reviewIdleNudge,
   messageEffort,
   statusBadge,
@@ -122,6 +123,8 @@ import {
 } from "../shared/conversation.js";
 import { SessionSettingsButton } from "../shared/session-settings-panel.js";
 import { ComposerQuoteStrip } from "../shared/composer-quote.js";
+import { ComposerCollapseToggle } from "../shared/composer.js";
+import { composerCollapsed, sessionTerminalMode, setComposerCollapsed, subscribeSessionPresentation } from "../shared/session-presentation.js";
 import {
   ReviewLauncher,
 } from "../shared/review-panel.js";
@@ -779,6 +782,7 @@ export function createSessionRenderer({
       goConsoleHomeButton.hidden = !viewingConversation;
     }
     messageForm.hidden = !viewingConversation;
+    renderComposerCollapse(session);
     const canCompose = canComposeThread({
       hasActiveSession,
       reviewLocked: activeThreadFrozen || Boolean(state.viewOnlyThread?.review),
@@ -1069,6 +1073,44 @@ export function createSessionRenderer({
       renderReactContent(composerQuoteMount, h(ComposerQuoteStrip, { scope: getComposerScope() }));
     }
   }
+
+  // The session the composer last drew for, and the thread whose terminal collapsed it.
+  let composerCollapseSession = null;
+  let composerCollapseThread = null;
+  function renderComposerCollapse(session) {
+    composerCollapseSession = session;
+    const threadId = session?.active_thread_id || null;
+    const terminal = Boolean(
+      terminalTransport &&
+        threadId &&
+        isViewingConversation(session) &&
+        session.native_terminal_providers?.includes(session.provider) &&
+        sessionTerminalMode(threadId)
+    );
+    composerCollapseThread = terminal ? threadId : null;
+    const collapsed = terminal && composerCollapsed(threadId);
+    messageForm.classList.toggle("is-collapsed", collapsed);
+    // Otherwise keys typed next land in a box nobody can see.
+    if (collapsed && document.activeElement === messageInput) messageInput.blur();
+    renderReactContent(
+      composerCollapseMount,
+      terminal
+        ? h(ComposerCollapseToggle, { collapsed, onChange: (next) => setComposerCollapsed(threadId, next) })
+        : null
+    );
+  }
+  // A microtask, because the store also changes from inside React effects, where a
+  // synchronous root render is refused.
+  subscribeSessionPresentation(() => {
+    queueMicrotask(() => {
+      if (composerCollapseSession) renderComposerCollapse(composerCollapseSession);
+    });
+  });
+  messageInput?.addEventListener("focus", () => {
+    if (composerCollapseThread && messageForm.classList.contains("is-collapsed")) {
+      setComposerCollapsed(composerCollapseThread, false);
+    }
+  });
 
   function renderSessionSettingsPanel(session) {
     if (!composerSettingsMount) {

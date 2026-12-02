@@ -40,6 +40,7 @@ const React = (await import("react")).default;
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { RemoteTranscriptPanel } = await import("./remote-transcript-panel.js");
+const { setSessionTerminalMode } = await import("../shared/session-presentation.js");
 
 const h = React.createElement;
 
@@ -194,5 +195,28 @@ test("remote transcript file links copy relay paths instead of opening a local e
     act(() => root.unmount());
     host.remove();
     delete navigator.clipboard;
+  }
+});
+
+// Under the terminal the chat rows live in the terminal, so an empty list is normal there.
+test("terminal mode shows no ready card under the terminal", () => {
+  setSessionTerminalMode("tui", true, "remote:r1");
+  const { caught, host, root } = mount(baseProps({
+    currentState: { remoteAuth: { relayId: "r1" } },
+    session: {
+      active_thread_id: "tui",
+      provider: "codex",
+      native_terminal_providers: ["codex"],
+      transcript: [{ item_id: "u", kind: "user_text", text: "hello" }],
+    },
+    sessionView: { approval: null, canCompose: true, canWrite: true },
+  }));
+  try {
+    assert.equal(caught, null);
+    assert.doesNotMatch(host.textContent, /The remote session is live|hello/);
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    setSessionTerminalMode("tui", false, "remote:r1");
   }
 });

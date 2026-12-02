@@ -1,6 +1,6 @@
 import React from "react";
 
-import { SEND_SVG } from "../svg.js";
+import { CHEVRON_DOWN_SVG, SEND_SVG } from "../svg.js";
 import {
   createComposerKeydownHandler,
   defaultEnterSubmits,
@@ -76,9 +76,38 @@ export function ComposerModelPicker({ id, models = [], onSelect = null, provider
   });
 }
 
+/** Hides the message box while the session runs in its terminal; the buttons row stays. */
+export function ComposerCollapseToggle({ collapsed, onChange }) {
+  const label = collapsed ? t("Expand message box") : t("Collapse message box");
+  return h(
+    "button",
+    {
+      "aria-expanded": collapsed ? "false" : "true",
+      "aria-label": label,
+      className: "composer-collapse-toggle",
+      title: label,
+      type: "button",
+      onClick: (event) => {
+        const input = event.currentTarget.form?.querySelector("textarea");
+        onChange(!collapsed);
+        if (collapsed) input?.focus();
+      },
+    },
+    h("span", {
+      "aria-hidden": "true",
+      className: "composer-collapse-icon",
+      dangerouslySetInnerHTML: { __html: CHEVRON_DOWN_SVG },
+    }),
+    h("span", { className: "composer-collapse-label" }, label)
+  );
+}
+
 export function ConversationComposer({
   actionsBeforeSend = null,
   attachmentArea = null,
+  // The collapse toggle's place in the buttons row. Local fills it by id, like the error line.
+  collapseSlotId = null,
+  collapseToggle = null,
   // What Ask put above the box; the caller owns which thread's it is.
   quoteArea = null,
   composerDisabled = false,
@@ -95,6 +124,8 @@ export function ConversationComposer({
   models = [],
   onDraftChange = null,
   onModelChange = null,
+  // A collapsed box is only visually hidden, so focusing it (a prefill, Tab) can open it.
+  onFocus = null,
   // Paste belongs to the caller: it owns the files, the limits and the
   // conversion, and answers whether it took the clipboard. Returning nothing
   // lets an ordinary text paste through untouched.
@@ -130,6 +161,9 @@ export function ConversationComposer({
   };
   if (onPaste) {
     textareaProps.onPaste = onPaste;
+  }
+  if (onFocus) {
+    textareaProps.onFocus = onFocus;
   }
 
   // Desktop: Enter sends, Shift+Enter is a newline. Apple platforms: remap
@@ -220,6 +254,9 @@ export function ConversationComposer({
               value: currentModelValue || "",
             })
           : null),
+      collapseSlotId || collapseToggle
+        ? h("span", { className: "composer-collapse-slot", id: collapseSlotId || undefined }, collapseToggle)
+        : null,
       h(
         "button",
         {

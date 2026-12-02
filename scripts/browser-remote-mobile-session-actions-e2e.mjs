@@ -638,6 +638,22 @@ async function main() {
     assert.equal((await page.evaluate(() => window.__terminalOpens))[0].thread_id, THREAD_ID);
     await page.locator('.session-presentation[data-session-mode="terminal"] .xterm').waitFor();
     await page.screenshot({ path: path.join(artifacts.dir, "04-phone-terminal.png") });
+    // A phone keeps the message box open in terminal mode, and can still fold it away.
+    const phoneComposer = () => page.evaluate(() => ({
+      box: document.querySelector("#remote-message-input").getBoundingClientRect().height,
+      toggle: document.querySelector("#remote-message-form .composer-collapse-toggle")?.getAttribute("aria-expanded") ?? null,
+      switchOnPage: document.querySelectorAll(".session-presentation [aria-pressed]").length,
+    }));
+    const openComposer = await phoneComposer();
+    assert.equal(openComposer.switchOnPage, 0, "switching view lives in the session menu");
+    assert.equal(openComposer.toggle, "true");
+    assert.ok(openComposer.box > 10, JSON.stringify(openComposer));
+    await page.locator("#remote-message-form .composer-collapse-toggle").tap();
+    await page.waitForFunction(() => document.querySelector("#remote-message-input").getBoundingClientRect().height <= 1);
+    assert.equal((await phoneComposer()).toggle, "false");
+    await page.screenshot({ path: path.join(artifacts.dir, "04b-phone-terminal-composer-collapsed.png") });
+    await page.locator("#remote-message-form .composer-collapse-toggle").tap();
+    await page.waitForFunction(() => document.activeElement?.id === "remote-message-input");
     if (await page.locator("#remote-nav-toggle-button").getAttribute("aria-expanded") === "false") await page.locator("#remote-nav-toggle-button").click();
     await page.locator(`${rowSelector} .provider-terminal-badge`).waitFor({ state: "visible" });
     await moreButton.tap();
@@ -646,6 +662,7 @@ async function main() {
     await page.locator("#remote-thread-actions-sheet .thread-actions-item", { hasText: "Open in conversation" }).tap();
     await page.locator('.session-presentation[data-session-mode="conversation"]').waitFor();
     assert.equal(await page.locator(`${rowSelector} .provider-terminal-badge`).count(), 0);
+    assert.equal(await page.locator("#remote-message-form .composer-collapse-toggle").count(), 0, "only terminal mode folds the box");
 
     console.log(
       JSON.stringify(

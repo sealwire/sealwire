@@ -1,4 +1,5 @@
-import { sessionTerminalMode, setSessionTerminalMode, terminalLaunchSelection, useSessionTerminalMode } from "../shared/session-presentation.js";
+import { sessionTerminalMode, setComposerCollapsed, setSessionTerminalMode, terminalLaunchSelection, useComposerCollapsed, useSessionTerminalMode } from "../shared/session-presentation.js";
+import { ComposerCollapseToggle } from "../shared/composer.js";
 import { transcriptRowKey } from "../shared/transcript-row-key.js";
 import React, {
   useCallback,
@@ -3516,6 +3517,18 @@ function RemoteThreadPanel({
   // whichever mounted last rather than this composer's own.
   const [commandInput, setCommandInput] = useState(null);
   const commandControllerRef = useRef(null);
+  // Same thread and scope the transcript panel opens its terminal under.
+  const presentationScope = `remote:${currentState.remoteAuth?.relayId || null}`;
+  const terminalThreadId = session?.active_thread_id || null;
+  const terminalCapable =
+    Boolean(terminalThreadId) && session?.native_terminal_providers?.includes(session?.provider) === true;
+  const terminalMode = useSessionTerminalMode(terminalThreadId, presentationScope) && terminalCapable;
+  const composerIsCollapsed = useComposerCollapsed(terminalThreadId, presentationScope, terminalCapable);
+  const setCollapsed = (collapsed) => setComposerCollapsed(terminalThreadId, collapsed, presentationScope);
+  // Otherwise keys typed next land in a box nobody can see.
+  useLayoutEffect(() => {
+    if (composerIsCollapsed && commandInput && commandInput.ownerDocument.activeElement === commandInput) commandInput.blur();
+  }, [composerIsCollapsed, commandInput]);
   // The freeze cannot be a `useState` boolean: this panel survives every session switch
   // under it, so /delegate on A used to lock B's textarea until A came back. It lives on
   // the scope the command was started from — the same slot the composer reads back as
@@ -3689,7 +3702,7 @@ function RemoteThreadPanel({
     h(
       "form",
       {
-        className: "composer-shell",
+        className: `composer-shell${composerIsCollapsed ? " is-collapsed" : ""}`,
         id: "remote-message-form",
         onSubmit: (event) => {
           event.preventDefault();
@@ -3710,6 +3723,10 @@ function RemoteThreadPanel({
             })
           : null,
         textareaRef: setCommandInput,
+        collapseToggle: terminalMode
+          ? h(ComposerCollapseToggle, { collapsed: composerIsCollapsed, onChange: setCollapsed })
+          : null,
+        onFocus: composerIsCollapsed ? () => setCollapsed(false) : null,
         // Frozen the way the desktop freezes a submit: the field the command is
         // about to rewrite must not be edited while the relay is still working.
         sendPending: composerModel.sendPending,

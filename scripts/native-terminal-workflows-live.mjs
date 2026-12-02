@@ -216,7 +216,8 @@ try {
       const view = await context.newPage();
       await view.goto(base);
       await view.locator(`[data-open-thread-id="${parent}"]`).first().click();
-      await view.getByRole("button", { name: "Terminal", exact: true }).click();
+      await view.locator(`#threads-list [data-thread-id="${parent}"]`).first().click({ button: "right" });
+      await view.locator("#terminal-thread-button").click();
       await view.getByText("Live terminal", { exact: true }).waitFor();
       const card = view.locator(`[data-review-id="${job.id}"]`).first();
       await card.waitFor();

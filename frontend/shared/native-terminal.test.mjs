@@ -41,18 +41,27 @@ test("terminal reads use GET without persisting a mutation on every poll", async
 });
 
 test("only advertised runtimes offer the native terminal view", () => {
-  const render = (provider, nativeTerminalProviders = ["codex"]) => renderToStaticMarkup(React.createElement(SessionPresentation, { threadId: "session", provider, nativeTerminalProviders, transport: () => {}, terminalMode: false, onTerminalMode: () => {} }, "workflow card"));
-  assert.match(render("codex"), /Session view/);
+  const render = (provider, nativeTerminalProviders = ["codex"], terminalMode = true) => renderToStaticMarkup(React.createElement(SessionPresentation, { threadId: "session", provider, nativeTerminalProviders, transport: () => {}, terminalMode }, "workflow card"));
+  assert.match(render("codex"), /Native agent terminal/);
   assert.equal(render("claude_code"), "workflow card");
-  assert.match(render("claude_code", ["codex", "claude_code"]), /Session view/);
+  assert.match(render("claude_code", ["codex", "claude_code"]), /Native agent terminal/);
   assert.equal(render("fake"), "workflow card");
+});
+
+// The session menus switch the view; a second switch on the page only took room.
+test("the session page carries no conversation/terminal switch", () => {
+  for (const terminalMode of [false, true]) {
+    const html = renderToStaticMarkup(React.createElement(SessionPresentation, { threadId: "session", provider: "codex", nativeTerminalProviders: ["codex"], transport: () => {}, terminalMode }, "workflow card"));
+    assert.doesNotMatch(html, /aria-pressed/);
+    assert.match(html, /workflow card/);
+  }
 });
 
 test("a busy Claude conversation waits before attaching its native terminal", () => {
   const html = renderToStaticMarkup(React.createElement(SessionPresentation, {
     threadId: "busy", provider: "claude_code", nativeTerminalProviders: ["claude_code"],
     transport: () => { throw new Error("must not open during SDK turn"); },
-    terminalMode: true, activeTurnId: "turn", waitForInitialReply: true, onTerminalMode() {},
+    terminalMode: true, activeTurnId: "turn", waitForInitialReply: true,
   }, "workflow card"));
   assert.match(html, /Terminal will open after the current reply/);
   assert.match(html, /workflow card/);

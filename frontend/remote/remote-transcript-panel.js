@@ -63,7 +63,7 @@ export function RemoteTranscriptPanel({
   const approval = sessionView?.approval || null;
   // Filtered HERE, before the scroll bookkeeping below — a withdrawn row must
   // not anchor "latest user message" scrolling any more than it may render.
-  const [terminalMode, setTerminalMode, waitForInitialReply] = useTerminalMode(session?.active_thread_id, `remote:${relayId}`, session?.native_terminal_providers?.includes(session?.provider) === true, session?.active_turn_id);
+  const [terminalMode, waitForInitialReply] = useTerminalMode(session?.active_thread_id, `remote:${relayId}`, session?.native_terminal_providers?.includes(session?.provider) === true, session?.active_turn_id);
   const entries = visibleTranscriptEntries(terminalMode ? workflowEntries(session?.transcript) : session?.transcript);
   const hydrationLoading = Boolean(
     session?.transcript_truncated
@@ -170,7 +170,8 @@ export function RemoteTranscriptPanel({
       emptyContent: null,
       entries,
       hydrationLoading,
-      readyState: {
+      // Chat rows live in the terminal, so an empty list there is normal, not "ready".
+      readyState: terminalMode ? null : {
         readyCopy: t("The remote session is live. Send the first prompt below when you're ready."),
         session,
         shortId,
@@ -278,6 +279,6 @@ export function RemoteTranscriptPanel({
         )
       : null,
     h("div", { className: "chat-thread", id: "remote-transcript", ref: transcriptRef }, h(SessionPresentation, { threadId: session?.active_thread_id, provider: session?.provider, nativeTerminalProviders: session?.native_terminal_providers,
-    activeTurnId: session?.active_turn_id, waitForInitialReply, transport: terminalTransport, terminalMode, onTerminalMode: setTerminalMode }, body))
+    activeTurnId: session?.active_turn_id, waitForInitialReply, transport: terminalTransport, terminalMode }, body))
   );
 }

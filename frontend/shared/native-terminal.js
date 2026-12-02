@@ -10,7 +10,7 @@ export function useTerminalMode(threadId, scope = "local", capable = true, activ
   useEffect(() => {
     if (waiting && !activeTurnId) setSessionTerminalMode(threadId, enabled, scope);
   }, [waiting, activeTurnId, threadId, scope, enabled]);
-  return [capable && enabled, (enabled) => setSessionTerminalMode(threadId, enabled, scope), waiting];
+  return [capable && enabled, waiting];
 }
 
 export function workflowEntries(entries) {
@@ -34,12 +34,10 @@ export function createLocalTerminalTransport(apiFetch, getDeviceId) {
   return transport;
 }
 
-export function SessionPresentation({ threadId, provider, nativeTerminalProviders = [], transport, terminalMode, onTerminalMode, activeTurnId, waitForInitialReply = false, children }) {
+// Switching view lives in the session's menus ("Open in terminal"), not on the page.
+export function SessionPresentation({ threadId, provider, nativeTerminalProviders = [], transport, terminalMode, activeTurnId, waitForInitialReply = false, children }) {
   if (!threadId || !nativeTerminalProviders.includes(provider) || !transport) return children;
   return h("div", { className: "session-presentation", "data-session-mode": terminalMode ? "terminal" : "conversation" },
-    h("div", { className: "session-presentation-controls", role: "group", "aria-label": t("Session view") },
-      h("button", { type: "button", "aria-pressed": !terminalMode, onClick: () => onTerminalMode(false) }, t("Conversation")),
-      h("button", { type: "button", "aria-pressed": terminalMode, onClick: () => onTerminalMode(true) }, t("Terminal"))),
     terminalMode && provider === "claude_code" ? h("p", { className: "native-terminal-policy", role: "note" }, t("Claude terminal requires Full access (YOLO). Shell commands run directly.")) : null,
     terminalMode ? h(NativeTerminal, { key: threadId, threadId, transport, waitUntilIdle: waitForInitialReply && Boolean(activeTurnId) }) : null,
     children);

@@ -408,7 +408,8 @@ try {
     });
     await page.goto(base);
     await page.locator(`[data-open-thread-id="${thread}"]`).first().click();
-    await page.getByRole("button", { name: "Terminal", exact: true }).click();
+    await page.locator(`#threads-list [data-thread-id="${thread}"]`).first().click({ button: "right" });
+    await page.locator("#terminal-thread-button").click();
     await page.locator(".native-terminal canvas").first().waitFor();
     await page.getByText("Live terminal", { exact: true }).waitFor();
     const waitForFit = async () => {
@@ -455,11 +456,14 @@ try {
       await waitForPairedRemote(phone, 30000);
       await closeSecurityModal(page, 30000);
       await selectFirstRelayIfNeeded(phone, 30000);
-      if (!(await phone.getByRole("button", { name: "Terminal", exact: true }).count())) {
-        await phone.locator("#remote-nav-toggle-button").click();
-        await phone.locator(`#remote-threads-list [data-thread-id="${thread}"]`).first().click();
-      }
-      await phone.getByRole("button", { name: "Terminal", exact: true }).click();
+      // The view is switched from the session's own menu; the page has no switch.
+      const phoneMenu = async (label) => {
+        const row = phone.locator(`.conversation-item-wrap:has([data-thread-id="${thread}"])`).first();
+        if (await phone.locator("#remote-nav-toggle-button").getAttribute("aria-expanded") === "false") await phone.locator("#remote-nav-toggle-button").click();
+        await row.locator(".conversation-more").click();
+        await phone.locator("#remote-thread-actions-sheet .thread-actions-item", { hasText: label }).click();
+      };
+      await phoneMenu("Open in terminal");
       await phone.getByText("Live terminal", { exact: true }).waitFor();
       await phone.locator(".native-terminal .xterm-helper-textarea").focus();
       if (process.env.NATIVE_TERMINAL_PRESSURE === "1") {
@@ -493,8 +497,9 @@ try {
       await sleep(500);
       const pushFrames = phoneWire.terminalFrames;
       assert.ok(pushFrames > 1, "encrypted terminal output must be pushed after opening");
-      await phone.getByRole("button", { name: "Conversation", exact: true }).click();
-      await phone.getByRole("button", { name: "Terminal", exact: true }).click();
+      await phoneMenu("Open in conversation");
+      await phone.locator('.session-presentation[data-session-mode="conversation"]').waitFor();
+      await phoneMenu("Open in terminal");
       await phone.getByText("Live terminal", { exact: true }).waitFor();
       await until(() => phoneWire.terminalFrames > pushFrames, "fresh encrypted output after reconnecting");
       assert.equal(await phone.locator(".native-terminal-error").count(), 0);

@@ -5228,6 +5228,48 @@ body.sidebar-collapsed .app-shell[data-view="tasks"] #tasks-sidebar-toggle {
 .composer-actions .send-button[hidden] + .stop-button,
 .composer-actions .stop-button[hidden] ~ .send-button { margin-left: auto; }
 
+/* Collapse toggle: only there while the session runs in its terminal. */
+.composer-collapse-slot:empty { display: none; }
+.composer-actions .composer-collapse-slot { margin-left: auto; }
+.composer-actions .composer-collapse-slot:not(:empty) ~ .send-button,
+.composer-actions .composer-collapse-slot:not(:empty) ~ .stop-button { margin-left: 0; }
+.composer-collapse-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border-faint);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.composer-collapse-toggle:hover { color: var(--text-primary); border-color: var(--border-prominent); }
+.composer-collapse-icon { display: inline-flex; }
+.composer-collapse-icon svg { width: 14px; height: 14px; }
+.composer-collapse-toggle[aria-expanded="false"] .composer-collapse-icon { transform: rotate(180deg); }
+/* Collapsed keeps the buttons row and any error. The box stays focusable, so a prefill
+   or Tab still reaches it and opens it again. */
+.composer-shell.is-collapsed .composer-inner > :not(textarea, .composer-actions, .composer-error, .composer-held),
+.composer-shell.is-collapsed .composer-actions .send-button { display: none; }
+.composer-shell.is-collapsed .composer-inner > textarea {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.composer-shell.is-collapsed .composer-inner { position: relative; padding-block: 8px; }
+@media (max-width: 600px) {
+  .composer-collapse-label { display: none; }
+  .composer-collapse-toggle { padding: 0 7px; }
+}
+
 /* QR code background stays white in both themes — required for scanner contrast. */
 .pairing-qr { background: var(--qr-surface); padding: 12px; border-radius: var(--radius-sm); text-align: center; }
 .pairing-qr-image { display: block; width: 100%; height: auto; max-width: 240px; margin: 0 auto; }
@@ -13725,6 +13767,3 @@ button.editor-change-group-title:hover {
   flex: none;
 }
 
-.session-presentation-controls { display: flex; gap: 4px; margin: 8px 0 12px; }
-.session-presentation-controls button { border: 1px solid var(--border-subtle); border-radius: 7px; background: transparent; color: inherit; padding: 5px 12px; font: inherit; cursor: pointer; }
-.session-presentation-controls button[aria-pressed="true"] { background: var(--on-panel); }

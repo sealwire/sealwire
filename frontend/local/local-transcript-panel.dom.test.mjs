@@ -23,6 +23,7 @@ const React = (await import("react")).default;
 const { act } = await import("react");
 const { createRoot } = await import("react-dom/client");
 const { LocalTranscriptPanel } = await import("./local-transcript-panel.js");
+const { setSessionTerminalMode } = await import("../shared/session-presentation.js");
 
 const h = React.createElement;
 
@@ -706,6 +707,30 @@ test("scroll fallback: a sentinel swap with a frame queued does not overlap the 
       "only the replacement loader loads, with no overlap from the detached one"
     );
   } finally {
+    view.unmount();
+  }
+});
+
+// Under the terminal the chat rows are filtered out because they live in the terminal,
+// so an empty list there is normal and saying "no messages" or "ready" would be untrue.
+test("terminal mode shows no empty-session card under the terminal", () => {
+  const view = mount();
+  const session = { active_thread_id: "tui", provider: "codex", native_terminal_providers: ["codex"] };
+  const chat = [{ item_id: "u", kind: "user_text", text: "hello" }, { item_id: "a", kind: "agent_text", text: "Hi!" }];
+  setSessionTerminalMode("tui", true);
+  try {
+    for (const props of [
+      { viewOnly: true, viewOnlyLoaded: true },
+      { viewOnly: true, viewOnlyLoaded: false },
+      { viewOnly: false, readyCopy: "Ready copy marker" },
+    ]) {
+      view.render({ session, activeThreadId: "tui", entries: chat, ...props });
+      assert.doesNotMatch(view.host.textContent, /No messages yet|Read-only|Loading this saved|Ready copy marker|hello/, JSON.stringify(props));
+    }
+    view.render({ session, activeThreadId: "tui", entries: [...chat, { item_id: "e", kind: "error", text: "turn failed" }] });
+    assert.match(view.host.textContent, /turn failed/, "workflow rows still show under the terminal");
+  } finally {
+    setSessionTerminalMode("tui", false);
     view.unmount();
   }
 });
