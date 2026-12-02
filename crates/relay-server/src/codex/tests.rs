@@ -1325,6 +1325,11 @@ fn codex_error_info_label_maps_every_known_variant() {
         "internalServerError",
         "threadRollbackFailed",
         "sandboxError",
+        "modelNotFound",
+        "apiKeySpendLimitExceeded",
+        "projectSpendLimitExceeded",
+        "organizationSpendLimitExceeded",
+        "bioPolicy",
     ];
     for variant in unit_variants {
         assert!(
@@ -5020,12 +5025,18 @@ async fn a_native_fork_sends_the_resolved_model_to_the_provider() {
 // ending it. A pause is resumable, so the branch, worktree and sub-task
 // progress survive until the limit lifts; an ordinary failure throws them away.
 #[test]
-fn codex_classifies_both_session_limits_and_nothing_else() {
-    for limit in ["usageLimitExceeded", "sessionBudgetExceeded"] {
+fn codex_classifies_session_and_spend_limits_and_nothing_else() {
+    for limit in [
+        "usageLimitExceeded",
+        "sessionBudgetExceeded",
+        "apiKeySpendLimitExceeded",
+        "projectSpendLimitExceeded",
+        "organizationSpendLimitExceeded",
+    ] {
         assert_eq!(
             codex_error_info_kind(&json!(limit)),
             Some(TurnFailureKind::UsageLimit),
-            "{limit:?} is a session limit and must pause the run, not end it"
+            "{limit:?} is a limit and must pause the run, not end it"
         );
         // The same variant arrives object-wrapped too, and this mapper reads
         // both — a classification that depended on the shape would be a
@@ -5045,6 +5056,7 @@ fn codex_classifies_both_session_limits_and_nothing_else() {
         "unauthorized",
         "badRequest",
         "internalServerError",
+        "modelNotFound",
         "other",
         "someUnknownFutureVariant",
     ] {

@@ -1499,9 +1499,13 @@ pub(crate) fn codex_error_info_label(info: &Value) -> Option<String> {
     let base = match variant {
         "usageLimitExceeded" => "Usage limit reached",
         "sessionBudgetExceeded" => "Session budget exhausted",
+        "apiKeySpendLimitExceeded" => "API key spend limit reached",
+        "projectSpendLimitExceeded" => "Project spend limit reached",
+        "organizationSpendLimitExceeded" => "Organization spend limit reached",
+        "modelNotFound" => "The selected model is not available",
         "contextWindowExceeded" => "The context window was exceeded",
         "serverOverloaded" => "The model provider is overloaded",
-        "cyberPolicy" => "Blocked by the provider's safety policy",
+        "cyberPolicy" | "bioPolicy" => "Blocked by the provider's safety policy",
         "unauthorized" => "Authentication failed",
         "badRequest" => "The request was rejected",
         "internalServerError" => "The model provider had an internal error",
@@ -1545,8 +1549,8 @@ pub(crate) fn codex_turn_failure_reason(turn: &Value) -> Option<String> {
     Some(label.unwrap_or_else(|| "The turn ended with an error.".to_string()))
 }
 
-/// Map codex's `codexErrorInfo` onto the shared [`TurnFailureKind`]. Codex's two
-/// session limits classify; every other variant — `serverOverloaded` included —
+/// Map codex's `codexErrorInfo` onto the shared [`TurnFailureKind`]. Codex's
+/// session and spend limits classify; every other variant — `serverOverloaded` included —
 /// yields `None` and stays an ordinary failure. The enum's table says why each
 /// omission is deliberate.
 pub(crate) fn codex_error_info_kind(info: &Value) -> Option<TurnFailureKind> {
@@ -1556,7 +1560,11 @@ pub(crate) fn codex_error_info_kind(info: &Value) -> Option<TurnFailureKind> {
         _ => return None,
     };
     match variant {
-        "usageLimitExceeded" | "sessionBudgetExceeded" => Some(TurnFailureKind::UsageLimit),
+        "usageLimitExceeded"
+        | "sessionBudgetExceeded"
+        | "apiKeySpendLimitExceeded"
+        | "projectSpendLimitExceeded"
+        | "organizationSpendLimitExceeded" => Some(TurnFailureKind::UsageLimit),
         _ => None,
     }
 }

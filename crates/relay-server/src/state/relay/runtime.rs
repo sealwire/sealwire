@@ -103,6 +103,7 @@ pub(crate) struct TurnSpend {
 /// | Claude worker `done.failure_kind = "session_capacity"` | `SessionCapacity` | halt, settle `Paused` |
 /// | Codex `codexErrorInfo: usageLimitExceeded` | `UsageLimit` | halt, settle `Paused` |
 /// | Codex `codexErrorInfo: sessionBudgetExceeded` | `UsageLimit` | halt, settle `Paused` |
+/// | Codex `apiKey`/`project`/`organizationSpendLimitExceeded` | `UsageLimit` | halt, settle `Paused` |
 /// | Codex `serverOverloaded` | none | ordinary failure |
 /// | every other Codex variant (`unauthorized`, `badRequest`, …) | none | ordinary failure |
 /// | an unrecognised kind string from a newer worker | none | ordinary failure |
