@@ -1,6 +1,7 @@
 use std::{
     collections::{HashMap, VecDeque},
     io::{Read, Write},
+    num::NonZeroU16,
     sync::{Arc, Mutex},
 };
 
@@ -71,7 +72,10 @@ impl Output {
         let start = self.offset - self.bytes.len() as u64;
         let reset = requested.is_none_or(|offset| offset < start || offset > self.offset);
         let (bytes, offset) = if reset {
-            (self.screen.screen().state_formatted(), self.offset)
+            (
+                self.screen.screen().state_formatted().into_bytes(),
+                self.offset,
+            )
         } else {
             let requested = requested.unwrap();
             let bytes: Vec<_> = self
@@ -123,8 +127,10 @@ impl Terminal {
         cols: u16,
         rows: u16,
     ) -> Result<Arc<Self>, String> {
+        let pty_size = size(cols, rows)?;
+        let (screen_rows, screen_cols) = screen_size(pty_size);
         let pair = native_pty_system()
-            .openpty(size(cols, rows)?)
+            .openpty(pty_size)
             .map_err(|error| format!("Cannot open terminal: {error}"))?;
         let mut child = pair
             .slave
@@ -152,7 +158,7 @@ impl Terminal {
             output: Mutex::new(Output {
                 bytes: VecDeque::new(),
                 offset: 0,
-                screen: vt100::Parser::new(rows, cols, 0),
+                screen: vt100::Parser::new(screen_rows, screen_cols, 0),
                 cols,
                 rows,
                 exited: false,
@@ -269,14 +275,16 @@ impl Terminal {
                 return Ok(());
             }
         }
+        let pty_size = size(cols, rows)?;
         self.process
             .lock()
             .unwrap()
             .master
-            .resize(size(cols, rows)?)
+            .resize(pty_size)
             .map_err(|error| error.to_string())?;
+        let (screen_rows, screen_cols) = screen_size(pty_size);
         let mut output = self.output.lock().unwrap();
-        output.screen.screen_mut().set_size(rows, cols);
+        output.screen.set_size(screen_rows, screen_cols);
         output.cols = cols;
         output.rows = rows;
         self.changed.send_modify(|revision| *revision += 1);
@@ -320,6 +328,11 @@ fn size(cols: u16, rows: u16) -> Result<PtySize, String> {
     })
 }
 
+fn screen_size(size: PtySize) -> (NonZeroU16, NonZeroU16) {
+    let nonzero = |n| NonZeroU16::new(n).expect("size() refuses zero rows and columns");
+    (nonzero(size.rows), nonzero(size.cols))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,7 +342,7 @@ mod tests {
         let mut output = Output {
             bytes: VecDeque::new(),
             offset: 0,
-            screen: vt100::Parser::new(24, 80, 0),
+            screen: vt100::Parser::default(),
             cols: 80,
             rows: 24,
             exited: false,
@@ -338,8 +351,8 @@ mod tests {
         output.append(&vec![b'x'; OUTPUT_BYTES + 100]);
         output.append(b"\x1b[2J\x1b[Hsame session\x1b[3;7H");
         assert_eq!(output.bytes.len(), OUTPUT_BYTES);
-        let mut restored = vt100::Parser::new(24, 80, 0);
-        restored.process(&output.screen.screen().state_formatted());
+        let mut restored = vt100::Parser::default();
+        restored.process(output.screen.screen().state_formatted().as_bytes());
         assert_eq!(restored.screen().contents(), "same session");
         assert_eq!(restored.screen().cursor_position(), (2, 6));
     }
@@ -377,6 +390,34 @@ mod tests {
         assert_eq!(screen.matches("ONCE").count(), 1);
         assert!(!screen.contains("GAP"));
         assert_eq!(terminal.actor(), "phone");
+        terminal.close().unwrap();
+    }
+
+    // A reattaching device sees only this snapshot, so a resize must keep the line being typed on.
+    #[cfg(unix)]
+    #[test]
+    fn shrinking_the_terminal_keeps_the_cursor_line_in_the_reattach_snapshot() {
+        let mut command = CommandBuilder::new("/bin/sh");
+        command.args([
+            "-c",
+            "stty -echo; i=1; while [ $i -le 40 ]; do echo line$i; i=$((i+1)); done; printf PROMPT; exec cat",
+        ]);
+        let terminal =
+            Terminal::spawn("test".to_string(), "desktop".to_string(), command, 80, 30).unwrap();
+        let screen = || terminal.output.lock().unwrap().screen.screen().contents();
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while !screen().contains("PROMPT") {
+            assert!(std::time::Instant::now() < deadline, "{}", screen());
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        terminal.resize(80, 10).unwrap();
+
+        let frame = terminal.read(None);
+        assert!(frame.reset);
+        let snapshot = String::from_utf8(STANDARD.decode(frame.data).unwrap()).unwrap();
+        assert!(snapshot.contains("PROMPT"), "{snapshot:?}");
+        assert!(snapshot.contains("line40"), "{snapshot:?}");
         terminal.close().unwrap();
     }
 }
