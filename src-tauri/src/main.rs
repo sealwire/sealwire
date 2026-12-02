@@ -484,16 +484,18 @@ fn parse_health(body: &str) -> Option<Health> {
 }
 
 fn probe_health(port: u16) -> Option<Health> {
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_millis(500))
-        .timeout_read(Duration::from_millis(1500))
-        .build();
-    let body = agent
+    let agent = ureq::Agent::new_with_config(
+        ureq::Agent::config_builder()
+            .timeout_connect(Some(Duration::from_millis(500)))
+            .timeout_recv_response(Some(Duration::from_millis(1500)))
+            .timeout_recv_body(Some(Duration::from_millis(1500)))
+            .build(),
+    );
+    let mut response = agent
         .get(&format!("http://127.0.0.1:{port}/api/health"))
         .call()
-        .ok()?
-        .into_string()
         .ok()?;
+    let body = response.body_mut().read_to_string().ok()?;
     parse_health(&body)
 }
 
@@ -1200,6 +1202,55 @@ mod tests {
             None
         );
         assert_eq!(parse_health("<html>not a relay</html>"), None);
+    }
+
+    fn serve_once(status: &'static str, body: &'static str) -> (u16, std::thread::JoinHandle<()>) {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let _ = stream.read(&mut [0u8; 4096]);
+            let response = format!(
+                "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream.write_all(response.as_bytes()).unwrap();
+        });
+        (port, server)
+    }
+
+    #[test]
+    fn probe_reads_a_live_relay_and_nothing_else() {
+        let (port, server) = serve_once(
+            "200 OK",
+            r#"{"ok":true,"data":{"status":"ok","service":"relay-server","launch_id":"desktop-7"}}"#,
+        );
+        assert_eq!(
+            probe_health(port),
+            Some(Health {
+                launch_id: Some("desktop-7".to_string())
+            })
+        );
+        server.join().unwrap();
+
+        let (port, server) = serve_once(
+            "503 Service Unavailable",
+            r#"{"ok":true,"data":{"status":"ok","service":"relay-server"}}"#,
+        );
+        assert_eq!(
+            probe_health(port),
+            None,
+            "an error status is not a healthy relay"
+        );
+        server.join().unwrap();
+
+        let closed = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        assert_eq!(probe_health(closed), None);
     }
 
     #[test]
