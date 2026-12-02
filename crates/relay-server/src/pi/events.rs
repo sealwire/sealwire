@@ -449,11 +449,10 @@ fn record_usage(
     runtime: &mut Runtime,
     message: &Value,
 ) {
-    use sha2::{Digest, Sha256};
     let Some(usage) = message.get("usage").filter(|v| v.is_object()) else {
         return;
     };
-    let key = format!("{:x}", Sha256::digest(message.to_string().as_bytes()));
+    let key = relay_util::sha256_hex(message.to_string());
     if !runtime.usage_seen.insert(key) {
         return;
     }

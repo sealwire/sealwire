@@ -754,8 +754,8 @@ pub struct RelayState {
 /// 32 random characters. This is a capability, not a log id: anything holding
 /// it can act as the session it belongs to.
 fn new_ask_token() -> String {
-    use rand::{distributions::Alphanumeric, Rng};
-    let body: String = rand::thread_rng()
+    use rand::{distr::Alphanumeric, RngExt};
+    let body: String = rand::rng()
         .sample_iter(&Alphanumeric)
         .take(32)
         .map(char::from)

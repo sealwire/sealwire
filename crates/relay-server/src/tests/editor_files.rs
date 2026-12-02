@@ -2,7 +2,6 @@
 //! change the editor did not see.
 
 use super::*;
-use sha2::{Digest, Sha256};
 
 pub(super) fn query_value(value: &str) -> String {
     value
@@ -17,7 +16,7 @@ pub(super) fn query_value(value: &str) -> String {
 }
 
 fn revision(text: &str) -> String {
-    format!("{:x}", Sha256::digest(text.as_bytes()))
+    relay_util::sha256_hex(text)
 }
 
 pub(super) fn git(root: &str, args: &[&str]) {

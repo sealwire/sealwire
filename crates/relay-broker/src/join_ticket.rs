@@ -1,8 +1,8 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use hmac::{Hmac, Mac};
-use rand::{distributions::Alphanumeric, Rng};
+use hmac::{Hmac, KeyInit, Mac};
+use rand::{distr::Alphanumeric, RngExt};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 
@@ -286,7 +286,7 @@ pub fn unix_now() -> u64 {
 }
 
 fn random_nonce() -> String {
-    rand::thread_rng()
+    rand::rng()
         .sample_iter(&Alphanumeric)
         .take(16)
         .map(char::from)
@@ -320,7 +320,7 @@ mod tests {
     #[test]
     fn accepts_a_random_key_and_verifies_its_tickets() {
         let mut secret = [0_u8; 48];
-        rand::RngCore::fill_bytes(&mut rand::thread_rng(), &mut secret);
+        rand::fill(&mut secret);
         let key = JoinTicketKey::from_secret(secret).expect("random key");
         let verify_key = base64::engine::general_purpose::STANDARD.encode(
             ed25519_dalek::SigningKey::from_bytes(&[7_u8; 32])

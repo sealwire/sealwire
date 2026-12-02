@@ -4,7 +4,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, PoisonError, Weak};
 
-use sha2::{Digest, Sha256};
 use tokio::io::AsyncReadExt;
 
 use super::team_diff::{resolve_worktree_file_path, validate_repo_relative_path};
@@ -1686,7 +1685,7 @@ async fn entry_kind(path: &Path, root: &Path) -> Option<EditorEntryKind> {
 }
 
 fn revision_of(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
+    relay_util::sha256_hex(bytes)
 }
 
 /// Text the editor can round-trip; anything else is shown as binary and never saved.

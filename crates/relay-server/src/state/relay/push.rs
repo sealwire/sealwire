@@ -24,17 +24,16 @@ use std::net::{IpAddr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
 
-use aes_gcm::aead::{Aead, KeyInit};
-use aes_gcm::{Aes128Gcm, Key, Nonce};
+use aes_gcm::aead::{Aead, KeyInit, Nonce};
+use aes_gcm::{Aes128Gcm, Key};
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use base64::Engine as _;
 use hkdf::Hkdf;
 use p256::ecdh::diffie_hellman;
 use p256::ecdsa::{signature::Signer, Signature, SigningKey};
-use p256::elliptic_curve::sec1::ToEncodedPoint;
+use p256::elliptic_curve::{sec1::ToSec1Point, Generate};
 use p256::{PublicKey, SecretKey};
-use rand::rngs::OsRng;
-use rand::RngCore;
+use rand::{rand_core::UnwrapErr, rngs::SysRng, Rng};
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
 use tokio::sync::{mpsc, RwLock};
@@ -356,7 +355,7 @@ impl VapidKeys {
 }
 
 fn vapid_public_b64url(signing_key: &SigningKey) -> String {
-    let point = signing_key.verifying_key().to_encoded_point(false);
+    let point = signing_key.verifying_key().to_sec1_point(false);
     URL_SAFE_NO_PAD.encode(point.as_bytes())
 }
 
@@ -384,7 +383,7 @@ pub(crate) fn load_or_generate_vapid(
                     .map_err(|error| format!("the stored VAPID key is invalid: {error}"))?
             }
             None => {
-                let signing_key = SigningKey::random(&mut OsRng);
+                let signing_key = SigningKey::generate();
                 crate::state::put_credential(
                     &tx,
                     VAPID_CREDENTIAL_KIND,
@@ -538,9 +537,9 @@ fn vapid_authorization(keys: &VapidKeys, endpoint: &str, now: u64) -> Result<Str
 
 /// Encrypt `plaintext` for a subscription using a fresh ephemeral key + salt.
 fn encrypt_aes128gcm(ua_public: &[u8], auth: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    let as_secret = SecretKey::random(&mut OsRng);
+    let as_secret = SecretKey::generate();
     let mut salt = [0u8; 16];
-    OsRng.fill_bytes(&mut salt);
+    UnwrapErr(SysRng).fill_bytes(&mut salt);
     encrypt_aes128gcm_with(ua_public, auth, plaintext, &as_secret, &salt)
 }
 
@@ -555,7 +554,7 @@ fn encrypt_aes128gcm_with(
 ) -> Result<Vec<u8>, String> {
     let ua_public_key =
         PublicKey::from_sec1_bytes(ua_public).map_err(|e| format!("invalid p256dh key: {e}"))?;
-    let as_public_point = as_secret.public_key().to_encoded_point(false);
+    let as_public_point = as_secret.public_key().to_sec1_point(false);
     let as_public_bytes = as_public_point.as_bytes();
 
     let shared = diffie_hellman(as_secret.to_nonzero_scalar(), ua_public_key.as_affine());
@@ -584,9 +583,9 @@ fn encrypt_aes128gcm_with(
     let mut record = Vec::with_capacity(plaintext.len() + 1);
     record.extend_from_slice(plaintext);
     record.push(0x02);
-    let cipher = Aes128Gcm::new(Key::<Aes128Gcm>::from_slice(&cek));
+    let cipher = Aes128Gcm::new(&Key::<Aes128Gcm>::from(cek));
     let ciphertext = cipher
-        .encrypt(Nonce::from_slice(&nonce), record.as_ref())
+        .encrypt(&Nonce::<Aes128Gcm>::from(nonce), record.as_ref())
         .map_err(|_| "AES-128-GCM encryption failed".to_string())?;
 
     // aes128gcm header: salt(16) || rs(4) || idlen(1) || keyid(=as_public) || body.
@@ -1013,11 +1012,11 @@ mod tests {
 
     /// A real P-256 receiver key, so `send_one` gets as far as the network.
     fn receiver_keys() -> PushSubscriptionKeys {
-        let recv = SecretKey::random(&mut OsRng);
+        let recv = SecretKey::generate();
         let mut auth = [0u8; 16];
-        OsRng.fill_bytes(&mut auth);
+        UnwrapErr(SysRng).fill_bytes(&mut auth);
         PushSubscriptionKeys {
-            p256dh: URL_SAFE_NO_PAD.encode(recv.public_key().to_encoded_point(false).as_bytes()),
+            p256dh: URL_SAFE_NO_PAD.encode(recv.public_key().to_sec1_point(false).as_bytes()),
             auth: URL_SAFE_NO_PAD.encode(auth),
         }
     }
@@ -1744,7 +1743,7 @@ mod tests {
         let idlen = body[20] as usize;
         let keyid = &body[21..21 + idlen]; // sender (as) public
         let ciphertext = &body[21 + idlen..];
-        let ua_public = ua_secret.public_key().to_encoded_point(false);
+        let ua_public = ua_secret.public_key().to_sec1_point(false);
 
         let as_public = PublicKey::from_sec1_bytes(keyid).unwrap();
         let shared = diffie_hellman(ua_secret.to_nonzero_scalar(), as_public.as_affine());
@@ -1766,9 +1765,9 @@ mod tests {
         let mut nonce = [0u8; 12];
         hk.expand(b"Content-Encoding: nonce\0", &mut nonce).unwrap();
 
-        let cipher = Aes128Gcm::new(Key::<Aes128Gcm>::from_slice(&cek));
+        let cipher = Aes128Gcm::new(&Key::<Aes128Gcm>::from(cek));
         let mut plain = cipher
-            .decrypt(Nonce::from_slice(&nonce), ciphertext)
+            .decrypt(&Nonce::<Aes128Gcm>::from(nonce), ciphertext)
             .unwrap();
         // strip the 0x02 last-record delimiter
         assert_eq!(plain.pop(), Some(0x02));
@@ -1790,7 +1789,7 @@ mod tests {
         let ua_public_expected =
             "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
         let ua_secret = SecretKey::from_slice(&ua_private).unwrap();
-        let ua_public_point = ua_secret.public_key().to_encoded_point(false);
+        let ua_public_point = ua_secret.public_key().to_sec1_point(false);
         assert_eq!(
             URL_SAFE_NO_PAD.encode(ua_public_point.as_bytes()),
             ua_public_expected,
@@ -1802,7 +1801,7 @@ mod tests {
         let as_public_expected =
             "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8";
         let as_secret = SecretKey::from_slice(&as_private).unwrap();
-        let as_public_point = as_secret.public_key().to_encoded_point(false);
+        let as_public_point = as_secret.public_key().to_sec1_point(false);
         assert_eq!(
             URL_SAFE_NO_PAD.encode(as_public_point.as_bytes()),
             as_public_expected,

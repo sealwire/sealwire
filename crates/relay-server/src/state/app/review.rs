@@ -3828,8 +3828,8 @@ mod latest_agent_entry_tests {
 }
 
 pub(super) fn random_suffix() -> String {
-    use rand::{distributions::Alphanumeric, Rng};
-    rand::thread_rng()
+    use rand::{distr::Alphanumeric, RngExt};
+    rand::rng()
         .sample_iter(&Alphanumeric)
         .take(6)
         .map(char::from)

@@ -2434,7 +2434,7 @@ fn every_evicted_record_is_at_or_below_the_sequence_watermark() {
 /// gap is exactly what a wide, varied sweep is likely to trip over.
 #[test]
 fn property_every_journal_record_sequence_is_at_or_below_the_watermark() {
-    use rand::{rngs::StdRng, Rng, SeedableRng};
+    use rand::{rngs::StdRng, RngExt, SeedableRng};
 
     let mut rng = StdRng::seed_from_u64(0x5EED_CAFE);
     let mut run = fresh_run();
@@ -2447,18 +2447,18 @@ fn property_every_journal_record_sequence_is_at_or_below_the_watermark() {
         // Mostly fresh, in-order sequences; sometimes replay/stale-shaped
         // (at or below the watermark) to exercise the ordering rejection
         // path too.
-        let sequence = if rng.gen_bool(0.8) {
-            watermark + 1 + rng.gen_range(0..3)
+        let sequence = if rng.random_bool(0.8) {
+            watermark + 1 + rng.random_range(0..3)
         } else {
-            rng.gen_range(0..=watermark.max(1))
+            rng.random_range(0..=watermark.max(1))
         };
-        let expected_revision = if rng.gen_bool(0.8) {
+        let expected_revision = if rng.random_bool(0.8) {
             run.driver_progress.state_revision
         } else {
-            run.driver_progress.state_revision + rng.gen_range(1..3)
+            run.driver_progress.state_revision + rng.random_range(1..3)
         };
 
-        let command = match rng.gen_range(0..3) {
+        let command = match rng.random_range(0..3) {
             // Oversized on purpose sometimes: the payload-bounds rejection
             // path must still advance the watermark once the fresh sequence
             // has cleared ordering.

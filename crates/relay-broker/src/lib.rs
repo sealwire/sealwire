@@ -73,7 +73,7 @@ use public_control::{
     RelayWsTokenResponse, DEVICE_LIMIT_REACHED_ERROR_PREFIX, RELAY_CONTROL_CHALLENGE_HEADER,
     RELAY_CONTROL_SIGNATURE_HEADER,
 };
-use rand::{distributions::Alphanumeric, Rng};
+use rand::{distr::Alphanumeric, RngExt};
 use relay_http::{
     apply_standard_security_headers, header_origin, parse_optional_string_env, request_origin,
     request_uses_https, SecurityHeadersConfig,
@@ -4148,7 +4148,7 @@ fn generated_peer_id(role: protocol::PeerRole) -> String {
         protocol::PeerRole::Relay => "relay",
         protocol::PeerRole::Surface => "surface",
     };
-    let suffix = rand::thread_rng()
+    let suffix = rand::rng()
         .sample_iter(&Alphanumeric)
         .take(12)
         .map(char::from)
@@ -4207,8 +4207,8 @@ async fn prove_relay_socket(
 ) -> Result<(), String> {
     let challenge_id: String = format!(
         "jch-{}",
-        rand::thread_rng()
-            .sample_iter(&rand::distributions::Alphanumeric)
+        rand::rng()
+            .sample_iter(&Alphanumeric)
             .take(24)
             .map(char::from)
             .collect::<String>()
@@ -4216,8 +4216,8 @@ async fn prove_relay_socket(
     );
     let challenge: String = format!(
         "jt-{}",
-        rand::thread_rng()
-            .sample_iter(&rand::distributions::Alphanumeric)
+        rand::rng()
+            .sample_iter(&Alphanumeric)
             .take(40)
             .map(char::from)
             .collect::<String>()

@@ -1,7 +1,6 @@
 //! The editor's History: the log of the folder's repository, one commit's files, and one
 //! file before and after a commit. Read-only, and kept to the folder the editor is rooted at.
 
-use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 use super::editor_files::{
@@ -111,7 +110,7 @@ impl AppState {
         let Some(tips) = log_tips(&workspace, branch.as_deref()).await else {
             return Ok(empty(true, false));
         };
-        let tips_key = format!("{:x}", Sha256::digest(tips.join("\n").as_bytes()));
+        let tips_key = relay_util::sha256_hex(tips.join("\n"));
         if query
             .tips
             .as_deref()

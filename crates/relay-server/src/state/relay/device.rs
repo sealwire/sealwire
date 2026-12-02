@@ -3,7 +3,7 @@ use base64::{
     Engine as _,
 };
 use qrcode::{render::svg, QrCode};
-use rand::{distributions::Alphanumeric, Rng};
+use rand::{distr::Alphanumeric, RngExt};
 use relay_util::sha256_hex;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -1322,7 +1322,7 @@ fn key_device_id(device_verify_key: &str, broker: Option<&PairingBroker>) -> Str
 }
 
 fn random_token(length: usize) -> String {
-    rand::thread_rng()
+    rand::rng()
         .sample_iter(&Alphanumeric)
         .take(length)
         .map(char::from)

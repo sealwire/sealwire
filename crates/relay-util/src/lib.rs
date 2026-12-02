@@ -13,8 +13,8 @@ pub fn trimmed_string(value: String) -> Option<String> {
     }
 }
 
-pub fn sha256_hex(value: &str) -> String {
-    let digest = Sha256::digest(value.as_bytes());
+pub fn sha256_hex(value: impl AsRef<[u8]>) -> String {
+    let digest = Sha256::digest(value);
     let mut hex = String::with_capacity(digest.len() * 2);
     for byte in digest {
         use std::fmt::Write as _;

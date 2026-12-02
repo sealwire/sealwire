@@ -27,10 +27,9 @@ pub(super) fn neutral_dir() -> Result<PathBuf, String> {
 /// A fresh directory we own, created with `create_dir` (not `_all`) so an existing path —
 /// a symlink into a repo, say — fails rather than being adopted.
 fn create_isolated_dir(base: &Path) -> Result<PathBuf, String> {
-    use rand::RngCore;
     for _ in 0..16 {
         let mut bytes = [0u8; 12];
-        rand::thread_rng().fill_bytes(&mut bytes);
+        rand::fill(&mut bytes);
         let suffix: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
         let path = base.join(format!("sealwire-cursor-neutral-{suffix}"));
         match std::fs::create_dir(&path) {

@@ -3,7 +3,6 @@ use crypto_secretbox::{
     aead::{Aead, KeyInit},
     Key, Nonce, XSalsa20Poly1305,
 };
-use rand::RngCore;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -33,7 +32,7 @@ pub(crate) fn decrypt_json<T: DeserializeOwned>(
 
 fn encrypt_bytes(secret: &str, plaintext: &[u8]) -> Result<EncryptedEnvelope, String> {
     let mut nonce_bytes = [0_u8; 24];
-    rand::thread_rng().fill_bytes(&mut nonce_bytes);
+    rand::fill(&mut nonce_bytes);
     encrypt_bytes_with_nonce(secret, nonce_bytes, plaintext)
 }
 
@@ -64,7 +63,8 @@ fn decrypt_bytes(secret: &str, envelope: &EncryptedEnvelope) -> Result<Vec<u8>, 
     let ciphertext = STANDARD
         .decode(&envelope.ciphertext)
         .map_err(|error| format!("invalid envelope ciphertext: {error}"))?;
-    let nonce = Nonce::try_from(nonce_bytes.as_slice())
+    let nonce = <[u8; 24]>::try_from(nonce_bytes.as_slice())
+        .map(Nonce::from)
         .map_err(|_| "invalid envelope nonce length".to_string())?;
 
     cipher

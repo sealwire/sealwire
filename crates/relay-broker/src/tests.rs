@@ -3125,7 +3125,7 @@ async fn relay_control_proof_rejects_wrong_binding_expiry_and_keeps_a_bad_signat
 
 #[tokio::test]
 async fn stolen_self_hosted_relay_ticket_cannot_take_the_seat() {
-    use hmac::Mac;
+    use hmac::{KeyInit, Mac};
     let address = spawn_app().await;
     let mut keyless = JoinTicketClaims::relay_join("room-a", "relay-1", &seeded_relay_verify_key());
     keyless.relay_verify_key = None;

@@ -4,7 +4,6 @@ use std::{
 };
 
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 
 use crate::{
     protocol::{
@@ -22,8 +21,8 @@ impl MessageIds {
         let key = if message["role"] == "custom" {
             // Custom entries acquire a new timestamp when persisted by Pi.
             format!(
-                "pi:custom:{:x}",
-                Sha256::digest(
+                "pi:custom:{}",
+                relay_util::sha256_hex(
                     serde_json::json!([
                         message["customType"],
                         message["content"],

@@ -1,5 +1,4 @@
 use super::*;
-use rand::RngCore;
 
 pub(in crate::acp) struct Api {
     client: reqwest::Client,
@@ -20,7 +19,7 @@ impl Api {
             .map_err(|e| e.to_string())?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
         let mut secret = [0u8; 32];
-        rand::thread_rng().fill_bytes(&mut secret);
+        rand::fill(&mut secret);
         Ok(Self {
             client: reqwest::Client::builder()
                 .no_proxy()

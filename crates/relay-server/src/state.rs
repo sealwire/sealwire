@@ -168,9 +168,8 @@ pub(crate) fn assert_settings_invariants(snap: &crate::protocol::SessionSnapshot
 /// they are rebuilt from provider history and restart at zero, while the clients
 /// holding the previous process's ids — and their persisted caches — outlive it.
 pub(crate) fn new_uuid_v4() -> String {
-    use rand::RngCore;
     let mut bytes = [0u8; 16];
-    rand::thread_rng().fill_bytes(&mut bytes);
+    rand::fill(&mut bytes);
     // Version (4) and variant (RFC 4122) bits.
     bytes[6] = (bytes[6] & 0x0f) | 0x40;
     bytes[8] = (bytes[8] & 0x3f) | 0x80;

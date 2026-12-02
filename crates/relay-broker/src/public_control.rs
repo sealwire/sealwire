@@ -29,7 +29,7 @@ use std::{
 
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use ed25519_dalek::{Signature, Verifier, VerifyingKey};
-use rand::{distributions::Alphanumeric, Rng};
+use rand::{distr::Alphanumeric, RngExt};
 use relay_util::{sha256_hex, trimmed_option_string};
 use serde::{Deserialize, Serialize};
 use sqlx::{
@@ -4422,7 +4422,7 @@ fn parse_optional_u64(name: &str, value: Option<String>) -> Result<Option<u64>, 
 }
 
 fn random_token(length: usize) -> String {
-    rand::thread_rng()
+    rand::rng()
         .sample_iter(&Alphanumeric)
         .take(length)
         .map(char::from)

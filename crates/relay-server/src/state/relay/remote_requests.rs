@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
 
-use rand::RngCore;
+use rand::{rand_core::UnwrapErr, rngs::SysRng, Rng};
 
 use super::{
     remote_action_cache_key, CachedRemoteActionResult, CachedRemoteActionState, RelayState,
@@ -50,7 +50,7 @@ pub(crate) fn relay_clock_ms() -> u64 {
 
 fn random_hex(bytes: usize) -> String {
     let mut buffer = vec![0_u8; bytes];
-    rand::rngs::OsRng.fill_bytes(&mut buffer);
+    UnwrapErr(SysRng).fill_bytes(&mut buffer);
     buffer.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 

@@ -219,7 +219,7 @@ async fn an_import_keeps_state_identity_and_history_and_leaves_the_old_files() {
     let expected = p256::ecdsa::SigningKey::from_slice(&VAPID_SCALAR).unwrap();
     assert_eq!(
         vapid.public_b64url(),
-        URL_SAFE_NO_PAD.encode(expected.verifying_key().to_encoded_point(false).as_bytes())
+        URL_SAFE_NO_PAD.encode(expected.verifying_key().to_sec1_point(false).as_bytes())
     );
 
     assert_eq!(

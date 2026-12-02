@@ -25,7 +25,7 @@ use std::time::Duration;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
 use futures_util::stream::StreamExt;
-use rand::{Rng, RngCore};
+use rand::{rand_core::UnwrapErr, rngs::SysRng, Rng, RngExt};
 use relay_broker::auth::{BrokerAuthMode, BROKER_AUTH_MODE_ENV};
 use relay_broker::client_version::{MinRelayVersion, UPDATE_INSTRUCTIONS};
 use relay_broker::join_ticket::unix_now;
@@ -525,13 +525,13 @@ pub(super) fn reserved_publish_frame_len(payload: &serde_json::Value) -> usize {
 
 fn generate_content_signing_key() -> SigningKey {
     let mut seed = [0_u8; 32];
-    rand::rngs::OsRng.fill_bytes(&mut seed);
+    UnwrapErr(SysRng).fill_bytes(&mut seed);
     SigningKey::from_bytes(&seed)
 }
 
 fn fresh_content_nonce() -> String {
     let mut bytes = [0_u8; 18];
-    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    UnwrapErr(SysRng).fill_bytes(&mut bytes);
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
@@ -824,7 +824,7 @@ impl RetryBackoff {
             .min(self.max_delay);
         let cap_millis = cap.as_millis().min(u64::MAX as u128) as u64;
         let floor_millis = (cap_millis / 2).max(1);
-        let delay = Duration::from_millis(rng.gen_range(floor_millis..=cap_millis));
+        let delay = Duration::from_millis(rng.random_range(floor_millis..=cap_millis));
         self.consecutive_failures = self.consecutive_failures.saturating_add(1);
         RetryDelay {
             delay,
@@ -1512,7 +1512,7 @@ async fn run_broker_loop(
         }
 
         let retry = {
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
             reconnect_backoff.next_delay(&mut rng)
         };
         info!(
@@ -1653,7 +1653,7 @@ async fn run_public_broker_enrollment_loop(state: AppState, pending: PendingPubl
         }
 
         let retry = {
-            let mut rng = rand::thread_rng();
+            let mut rng = rand::rng();
             retry_backoff.next_delay(&mut rng)
         };
         info!(
@@ -3518,7 +3518,7 @@ async fn load_or_create_public_relay_identity(
     }
 
     let mut signing_seed = [0_u8; 32];
-    rand::thread_rng().fill_bytes(&mut signing_seed);
+    rand::fill(&mut signing_seed);
     let identity = PublicRelayIdentity {
         signing_key: SigningKey::from_bytes(&signing_seed),
     };

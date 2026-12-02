@@ -11,7 +11,6 @@ use std::{
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use tokio::sync::{Mutex, RwLock};
 
 use crate::{
@@ -526,7 +525,7 @@ impl PiBridge {
 
     fn metadata_path(&self, id: &str) -> PathBuf {
         self.metadata
-            .join(format!("{:x}.json", Sha256::digest(id.as_bytes())))
+            .join(format!("{}.json", relay_util::sha256_hex(id)))
     }
 
     async fn remember(&self, record: &SessionRecord) -> Result<(), String> {

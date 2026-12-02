@@ -333,7 +333,7 @@ YIogiLN8y4/ImJBxXwYPI5UDKImhRANCAASaWJmtqfsu+Avzcjyp2hAH+Fik1sZA
 ";
         let key = SigningKey::from_pkcs8_pem(P8).unwrap();
         assert_eq!(
-            URL_SAFE_NO_PAD.encode(key.verifying_key().to_encoded_point(false).as_bytes()),
+            URL_SAFE_NO_PAD.encode(key.verifying_key().to_sec1_point(false).as_bytes()),
             "BJpYma2p-y74C_NyPKnaEAf4WKTWxkD0ZvII7wqIXs7s-3mf6FDVKkRiYTWFWzCAafGua-BvVd8pcr5aA8r_iNY",
             "public key must match what openssl derived from the same file"
         );
