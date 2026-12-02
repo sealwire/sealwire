@@ -32,11 +32,18 @@ pub(crate) fn decrypt_json<T: DeserializeOwned>(
 }
 
 fn encrypt_bytes(secret: &str, plaintext: &[u8]) -> Result<EncryptedEnvelope, String> {
-    let cipher = cipher(secret);
     let mut nonce_bytes = [0_u8; 24];
     rand::thread_rng().fill_bytes(&mut nonce_bytes);
+    encrypt_bytes_with_nonce(secret, nonce_bytes, plaintext)
+}
+
+fn encrypt_bytes_with_nonce(
+    secret: &str,
+    nonce_bytes: [u8; 24],
+    plaintext: &[u8],
+) -> Result<EncryptedEnvelope, String> {
     let nonce = Nonce::from(nonce_bytes);
-    let ciphertext = cipher
+    let ciphertext = cipher(secret)
         .encrypt(&nonce, plaintext)
         .map_err(|error| format!("encryption failed: {error}"))?;
 

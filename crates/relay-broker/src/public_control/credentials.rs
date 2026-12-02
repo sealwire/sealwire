@@ -394,3 +394,33 @@ impl PublicControlStateStore {
             .map(|grant| grant.relay_id.clone())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Phones and relays hold credentials sealed by earlier brokers, so these must keep
+    // opening and client ids must not move. Values cross-checked with Python's hmac.
+    #[test]
+    fn credentials_sealed_by_an_earlier_broker_still_open() {
+        let key = CredentialKey::new(b"pinned public-credentials secret");
+        let refresh = format!("{}:relay-1", "n".repeat(40));
+        let sealed = key.seal(CredentialKind::Relay, refresh.as_bytes());
+        assert_eq!(
+            sealed,
+            "rref-v1.bm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubm5ubjpyZWxheS0x.iwUYWs6S-8oHqhv2U3SbJ8peRiCKCQ-BXzOPlwg_X7k"
+        );
+        assert_eq!(
+            key.subject(CredentialKind::Relay, &sealed),
+            Some(CredentialSubject::Relay("relay-1".to_string()))
+        );
+
+        let verify_key = "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=".to_string();
+        let client_id = key.client_id(&verify_key);
+        assert_eq!(
+            client_id,
+            "client-v1.Nmtwc1krS2NVZ3ErOVZCN0V5N0YrWlZIZHE2K3ZudVNRaDdxYVJSRzBpdz0.vlhCED5-Sgw20BrkU5mwRC49BaqgC9WAx5evC5vopZ4"
+        );
+        assert_eq!(key.client_key(&client_id), Some(verify_key));
+    }
+}

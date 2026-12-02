@@ -331,4 +331,23 @@ mod tests {
         let ticket = key.mint(&claims).expect("ticket");
         assert_eq!(key.verify(&ticket).expect("verified"), claims);
     }
+
+    // Brokers restart onto new builds while minted tickets are still out, so the encoding
+    // must not move. The tag was cross-checked with Python's hmac.
+    #[test]
+    fn a_ticket_minted_by_an_earlier_broker_still_verifies() {
+        let key = JoinTicketKey::from_secret("pinned-join-ticket-secret-0123456789").unwrap();
+        let mut claims = JoinTicketClaims::relay_join(
+            "room-1",
+            "relay-peer",
+            "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=",
+        );
+        claims.nonce = "pinnednonce00001".to_string();
+        let ticket = key.mint(&claims).unwrap();
+        assert_eq!(
+            ticket,
+            "eyJ2ZXJzaW9uIjoxLCJraW5kIjoicmVsYXlfam9pbiIsImNoYW5uZWxfaWQiOiJyb29tLTEiLCJyb2xlIjoicmVsYXkiLCJwZWVyX2lkIjoicmVsYXktcGVlciIsInJlbGF5X3ZlcmlmeV9rZXkiOiI2a3BzWStLY1VncSs5VkI3RXk3RitaVkhkcTYrdm51U1FoN3FhUlJHMGl3PSIsIm5vbmNlIjoicGlubmVkbm9uY2UwMDAwMSJ9.QZsTalNP8odMpPbVVCDCZPo0L3fUMABnaMLmdWZUbSs"
+        );
+        assert_eq!(key.verify(&ticket).unwrap(), claims);
+    }
 }

@@ -909,6 +909,38 @@ mod tests {
         );
     }
 
+    // Phones subscribed against the stored key, so it must load to the same identity and
+    // sign the same ES256 JWT (RFC 6979 is deterministic) after any crate upgrade.
+    #[test]
+    fn a_stored_vapid_key_signs_the_pinned_authorization() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::usage::store::UsageStore::open(&dir.path().join("sealwire.db"));
+        store
+            .with_connection(|conn| {
+                // RFC 8291 A.2's sender key, so the public half below is the RFC's value.
+                crate::state::put_credential(
+                    conn,
+                    VAPID_CREDENTIAL_KIND,
+                    "",
+                    "yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw",
+                    None,
+                    1,
+                )
+                .map_err(|error| error.to_string())
+            })
+            .unwrap();
+        let mut keys = load_or_generate_vapid(&store).unwrap();
+        keys.subject = DEFAULT_VAPID_SUBJECT.to_string();
+        assert_eq!(
+            keys.public_b64url(),
+            "BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8"
+        );
+        assert_eq!(
+            vapid_authorization(&keys, "https://push.example.net/send/abc", 1_000).unwrap(),
+            "vapid t=eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJhdWQiOiJodHRwczovL3B1c2guZXhhbXBsZS5uZXQiLCJleHAiOjQ0MjAwLCJzdWIiOiJtYWlsdG86c2VhbHdpcmVAbG9jYWxob3N0In0.fWAQt_ma6pbc2vIubeCFcisGF_zfVkFvEkQW0_9J4JDo8I2HaeAw7kCV4AL63nZZqIsLYpIVfgqX0YLvIcgXoQ, k=BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8"
+        );
+    }
+
     fn test_vapid() -> VapidKeys {
         let dir = tempfile::tempdir().unwrap();
         load_or_generate_vapid(&crate::usage::store::UsageStore::open(

@@ -15,3 +15,27 @@ fn relay_proof_messages_preserve_the_wire_encoding() {
         "YWdlbnQtcmVsYXk6cmVsYXktY29udHJvbC12MQAAAAATaHR0cHM6Ly9icm9rZXIudGVzdAAAAAtjaGFsbGVuZ2U6MQAAAAlub25jZXzimIAAAAAYUE9TVCAvYXBpL3B1YmxpYy9kZXZpY2VzAAAACHJlbGF5Os6xAAAABnJvb218MQAAAAl0b2tlbmhhc2gAAAAIYm9keWhhc2g="
     );
 }
+
+// An enrolled relay keeps its key bytes, so its proofs must keep verifying. Seed
+// [7; 32]; key and signature cross-checked with OpenSSL's Ed25519.
+#[test]
+fn a_relay_proof_from_pinned_key_bytes_still_verifies() {
+    let message = relay_control_message(
+        "https://broker.test",
+        "challenge:1",
+        "nonce-1",
+        "POST /api/public/devices",
+        "relay-1",
+        "room-1",
+        "tokenhash",
+        "bodyhash",
+    )
+    .unwrap();
+    let verify_key = "6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iw=";
+    let signature =
+        "0GxAeW78/8u3apvmQ6XxdOTtfe4YVd4iV0+iHJ+Zl/Lia90x2EqthMgKtaMv3UpqJSuf6Q0DiitFM9hEskzsBw==";
+    verify_relay_control_signature(verify_key, &message, signature).unwrap();
+    let mut tampered = message.clone();
+    tampered[0] ^= 1;
+    assert!(verify_relay_control_signature(verify_key, &tampered, signature).is_err());
+}

@@ -18,21 +18,34 @@ fn decrypt_rejects_wrong_secret() {
     assert!(error.contains("decryption failed"));
 }
 
-#[test]
-fn decrypts_tweetnacl_known_answer() {
-    // Generated independently with frontend's tweetnacl 1.0.3 implementation,
-    // sha256("interop-secret-v1"), and nonce bytes 0..=23. This pins the
-    // cross-language NaCl secretbox wire format across Rust crate migrations.
-    let envelope = EncryptedEnvelope {
+// Generated independently with frontend's tweetnacl 1.0.3 implementation,
+// sha256("interop-secret-v1"), and nonce bytes 0..=23. This pins the
+// cross-language NaCl secretbox wire format across Rust crate migrations.
+fn tweetnacl_known_answer() -> EncryptedEnvelope {
+    EncryptedEnvelope {
         nonce: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX".to_string(),
         ciphertext:
             "/iiBXuKJZd+pK7V+TfU19NhSVWLTsqLcyy+SjIM/kqbo9Ktc0BGXtMwr/uEzZ5fHBWyg+yH7Dkte0Ahc"
                 .to_string(),
-    };
+    }
+}
 
-    let value: serde_json::Value =
-        decrypt_json("interop-secret-v1", &envelope).expect("TweetNaCl vector should decrypt");
+#[test]
+fn decrypts_tweetnacl_known_answer() {
+    let value: serde_json::Value = decrypt_json("interop-secret-v1", &tweetnacl_known_answer())
+        .expect("TweetNaCl vector should decrypt");
     assert_eq!(value, json!({"message":"hello from tweetnacl","count":7}));
+}
+
+#[test]
+fn encrypts_to_the_tweetnacl_known_answer() {
+    let envelope = tweetnacl_known_answer();
+    let plaintext = decrypt_bytes("interop-secret-v1", &envelope).expect("vector decrypts");
+    let nonce: [u8; 24] = std::array::from_fn(|index| index as u8);
+    assert_eq!(
+        encrypt_bytes_with_nonce("interop-secret-v1", nonce, &plaintext).expect("encrypts"),
+        envelope
+    );
 }
 
 #[test]

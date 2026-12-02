@@ -321,6 +321,29 @@ mod tests {
         );
     }
 
+    // Apple's .p8 is PKCS#8 with the public key embedded; this one is from `openssl
+    // genpkey`. RFC 6979 makes ES256 deterministic, so a crate upgrade must not move the JWT.
+    #[test]
+    fn apns_p8_key_loads_and_signs_the_pinned_jwt() {
+        const P8: &str = "-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgRgIrMSH9XUOMv6zE
+YIogiLN8y4/ImJBxXwYPI5UDKImhRANCAASaWJmtqfsu+Avzcjyp2hAH+Fik1sZA
+9GbyCO8KiF7O7Pt5n+hQ1SpEYmE1hVswgGnxrmvgb1XfKXK+WgPK/4jW
+-----END PRIVATE KEY-----
+";
+        let key = SigningKey::from_pkcs8_pem(P8).unwrap();
+        assert_eq!(
+            URL_SAFE_NO_PAD.encode(key.verifying_key().to_encoded_point(false).as_bytes()),
+            "BJpYma2p-y74C_NyPKnaEAf4WKTWxkD0ZvII7wqIXs7s-3mf6FDVKkRiYTWFWzCAafGua-BvVd8pcr5aA8r_iNY",
+            "public key must match what openssl derived from the same file"
+        );
+        let sender = ApnsSender::new(key, "KEY123".into(), "TEAM123".into());
+        assert_eq!(
+            sender.authorization(100),
+            "bearer eyJhbGciOiJFUzI1NiIsImtpZCI6IktFWTEyMyJ9.eyJpYXQiOjEwMCwiaXNzIjoiVEVBTTEyMyJ9.1HJj5SiTvBeSZaiyU_sqMIJGpDnrPJFrgn2na8Ya9iaI7KGu5aJK85L6c7OHq2skeGLnEzu_t1ojOxDhcPEtdw"
+        );
+    }
+
     #[test]
     fn apns_prunes_only_invalid_tokens() {
         assert!(matches!(
