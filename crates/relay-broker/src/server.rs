@@ -189,7 +189,9 @@ mod tests {
             let mut socket = TcpStream::connect(address).await.unwrap();
             socket.write_all(partial).await.unwrap();
             assert_eq!(
-                reqwest::get(format!("http://{address}/"))
+                relay_http::client::new()
+                    .get(format!("http://{address}/"))
+                    .send()
                     .await
                     .unwrap()
                     .text()
@@ -220,7 +222,7 @@ mod tests {
     #[tokio::test]
     async fn a_reused_connection_finishes_the_request_in_flight_at_its_deadline() {
         let (address, server) = spawn(10, Duration::from_secs(2)).await;
-        let client = reqwest::Client::new();
+        let client = relay_http::client::new();
         let first = client
             .get(format!("http://{address}/"))
             .send()
@@ -256,7 +258,9 @@ mod tests {
                 .is_ok()
         );
         assert_eq!(
-            reqwest::get(format!("http://{address}/"))
+            relay_http::client::new()
+                .get(format!("http://{address}/"))
+                .send()
                 .await
                 .unwrap()
                 .status(),
@@ -285,7 +289,9 @@ mod tests {
             .unwrap();
         assert_eq!(echoed.into_text().unwrap(), "alive");
         assert_eq!(
-            reqwest::get(format!("http://{address}/"))
+            relay_http::client::new()
+                .get(format!("http://{address}/"))
+                .send()
                 .await
                 .unwrap()
                 .status(),
@@ -316,7 +322,9 @@ mod tests {
             "slow bodies must release their HTTP slot"
         );
         assert_eq!(
-            reqwest::get(format!("http://{address}/"))
+            relay_http::client::new()
+                .get(format!("http://{address}/"))
+                .send()
                 .await
                 .unwrap()
                 .status(),
@@ -352,7 +360,9 @@ mod tests {
                 .is_ok()
         );
         assert_eq!(
-            reqwest::get(format!("http://127.0.0.1:{}/", address.port()))
+            relay_http::client::new()
+                .get(format!("http://127.0.0.1:{}/", address.port()))
+                .send()
                 .await
                 .unwrap()
                 .text()

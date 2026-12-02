@@ -35,7 +35,9 @@ async fn a_room_name_cannot_forge_a_log_line() {
     ));
     tokio::time::timeout(Duration::from_secs(10), async {
         loop {
-            if reqwest::get(format!("http://{address}/api/health"))
+            if relay_http::client::new()
+                .get(format!("http://{address}/api/health"))
+                .send()
                 .await
                 .is_ok()
             {

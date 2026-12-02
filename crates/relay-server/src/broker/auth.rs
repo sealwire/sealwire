@@ -639,7 +639,7 @@ pub(crate) fn build_control_plane_client() -> Result<Client, String> {
 }
 
 pub(crate) fn build_control_plane_client_with_timeout(timeout: Duration) -> Result<Client, String> {
-    Client::builder()
+    relay_http::client::builder()
         .redirect(Policy::none())
         .timeout(timeout)
         .build()

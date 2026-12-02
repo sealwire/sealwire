@@ -366,7 +366,7 @@ async fn a_failed_relay_key_proof_cannot_spend_the_relays_join_quota() {
         read_server_message(&mut attacker).await,
         ServerMessage::RelayJoinChallenge { .. }
     ));
-    attacker.send(Message::Text("{}".into())).await.unwrap();
+    attacker.send(Message::text("{}")).await.unwrap();
     assert!(matches!(
         read_server_message(&mut attacker).await,
         ServerMessage::Error { code, .. } if code == "join_rejected"
@@ -411,7 +411,7 @@ async fn unauthenticated_credential_routes_spend_the_shared_budget() {
         },
     )
     .await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     for index in 0..3 {
         let status = client
             .post(format!("http://{address}/api/public/relay/ws-token"))

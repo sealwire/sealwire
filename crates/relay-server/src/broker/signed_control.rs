@@ -151,7 +151,7 @@ mod tests {
         let challenge = issued_for(&call);
         let expected_body = call.body.clone();
         let request = call
-            .sign(&Client::new(), TOKEN, &key, challenge.clone())
+            .sign(&relay_http::client::new(), TOKEN, &key, challenge.clone())
             .expect("a matching challenge signs")
             .build()
             .expect("request builds");
@@ -203,7 +203,7 @@ mod tests {
             let mut challenge = issued_for(&call);
             tamper(&mut challenge);
             assert!(matches!(
-                call.sign(&Client::new(), TOKEN, &key, challenge),
+                call.sign(&relay_http::client::new(), TOKEN, &key, challenge),
                 Err(SignedControlError::ChallengeMismatch)
             ));
         }

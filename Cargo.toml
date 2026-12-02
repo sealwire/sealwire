@@ -17,7 +17,7 @@ version = "0.1.0"
 
 [workspace.dependencies]
 aes-gcm = "0.11"
-axum = { version = "0.7", features = ["ws"] }
+axum = { version = "0.8", features = ["ws"] }
 # The SIMD engines are the crate's only unsafe code, and nothing here uses them.
 base64 = { version = "0.23", default-features = false, features = ["std"] }
 ed25519-dalek = "3"
@@ -29,18 +29,20 @@ libc = "0.2"
 p256 = { version = "0.14", features = ["ecdsa", "ecdh", "pem"] }
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rand = "0.10"
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "stream", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "query", "rustls-no-provider", "stream", "http2"] }
 rusqlite = { version = "0.31", features = ["bundled"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-webpki", "postgres"] }
 tokio = { version = "1", features = ["full"] }
-tokio-tungstenite = { version = "0.24", features = ["rustls-tls-webpki-roots"] }
-tower-http = { version = "0.6", features = ["fs", "trace"] }
+tokio-tungstenite = { version = "0.29", features = ["rustls-tls-webpki-roots"] }
+tower-http = { version = "0.7", features = ["fs", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2"
+webpki-roots = "1"
 # The 0.2 pre-releases pin aead/cipher rc versions that cannot coexist with
 # aes-gcm 0.11's stable aead 0.6; move to 0.2 once it is stable.
 crypto_secretbox = { version = "0.1.1", default-features = false, features = ["alloc", "salsa20"] }

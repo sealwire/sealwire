@@ -15,7 +15,7 @@ impl FrameSink for RecordingSink {
             return Err(error.clone());
         }
         match message {
-            Message::Text(text) => self.written.lock().unwrap().push(text),
+            Message::Text(text) => self.written.lock().unwrap().push(text.to_string()),
             Message::Ping(_) => self.written.lock().unwrap().push("PING".to_string()),
             _ => {}
         }
@@ -64,7 +64,7 @@ fn recorder() -> (Arc<Mutex<Vec<String>>>, RecordingSink) {
 }
 
 fn text(label: &str) -> Message {
-    Message::Text(label.to_string())
+    Message::text(label.to_string())
 }
 
 fn train_of(prefix: &str, count: usize) -> Vec<Message> {
@@ -111,7 +111,10 @@ async fn terminal_output_is_bounded_and_controls_overtake_its_pacing_gap() {
         Err(mpsc::error::TrySendError::Full(_))
     ));
     now_tx.send(text("stop-result")).await.unwrap();
-    ping_tx.send(Message::Ping(Vec::new())).await.unwrap();
+    ping_tx
+        .send(Message::Ping(Vec::new().into()))
+        .await
+        .unwrap();
     train_tx
         .send(plain_train(train_of("review-", 2), 50))
         .await
@@ -145,7 +148,10 @@ async fn a_slow_socket_does_not_put_stop_behind_the_terminal_backlog() {
         async fn send_frame(&mut self, message: Message) -> Result<(), String> {
             tokio::time::sleep(Duration::from_millis(80)).await;
             if let Message::Text(text) = message {
-                self.0.lock().unwrap().push((text, Instant::now()));
+                self.0
+                    .lock()
+                    .unwrap()
+                    .push((text.to_string(), Instant::now()));
             }
             Ok(())
         }
@@ -653,7 +659,7 @@ async fn a_heartbeat_ping_overtakes_queued_data() {
         .await
         .expect("train should queue");
     ping_tx
-        .send(Message::Ping(vec![7]))
+        .send(Message::Ping(vec![7].into()))
         .await
         .expect("ping should queue");
 
@@ -708,7 +714,7 @@ async fn an_idle_writer_still_notices_a_ping() {
     // Let the writer settle into its idle wait with nothing queued at all.
     tokio::time::sleep(Duration::from_millis(50)).await;
     ping_tx
-        .send(Message::Ping(vec![1]))
+        .send(Message::Ping(vec![1].into()))
         .await
         .expect("ping should queue");
     tokio::time::sleep(Duration::from_millis(10)).await;
@@ -790,7 +796,7 @@ impl FrameSink for TimingSink {
     async fn send_frame(&mut self, message: Message) -> Result<(), String> {
         if let Message::Text(text) = message {
             let at = Instant::now().duration_since(self.start);
-            self.written.lock().unwrap().push((text, at));
+            self.written.lock().unwrap().push((text.to_string(), at));
         }
         Ok(())
     }
@@ -935,7 +941,8 @@ fn content_publish(
             "protocol_version": 2,
             "payload": payload,
         })
-        .to_string(),
+        .to_string()
+        .into(),
     )
 }
 

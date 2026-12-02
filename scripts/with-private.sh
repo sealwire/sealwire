@@ -148,8 +148,7 @@ rm -rf "$target/.git" "$target/Cargo.lock" "$target/target" "$target/node_module
 rm -f "$target/STUB"
 # The private checkout points at the relay by a path that only makes sense from
 # outside the workspace; in here it is a plain sibling crate.
-perl -pi -e 's{path = "\.\./agent-relay/crates/relay-api"}{path = "../relay-api"}' "$target/Cargo.toml"
-perl -pi -e 's{path = "\.\./agent-relay/crates/relay-broker"}{path = "../relay-broker"}' "$target/Cargo.toml"
+perl -pi -e 's{path = "\.\./agent-relay/crates/([^"]+)"}{path = "../$1"}g' "$target/Cargo.toml"
 
 # Run the command in the BACKGROUND and wait on it, forwarding signals.
 #

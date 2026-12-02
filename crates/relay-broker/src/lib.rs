@@ -1774,22 +1774,22 @@ fn app_with_access_strategy_parts(
         // another on the same broker. The legacy routes above stay for old clients
         // and are what a legacy cookie upgrades away from on first use.
         .route(
-            "/api/public/device/:room/session",
+            "/api/public/device/{room}/session",
             post(public_issue_device_session_scoped).delete(public_clear_device_session_scoped),
         )
         .route(
-            "/api/public/device/:room/ws-token",
+            "/api/public/device/{room}/ws-token",
             post(public_issue_device_ws_token_scoped),
         )
         .route(
-            "/api/public/devices/:device_id/revoke",
+            "/api/public/devices/{device_id}/revoke",
             post(public_revoke_device_grant),
         )
         .route(
             "/api/public/devices/revoke-others",
             post(public_revoke_other_device_grants),
         )
-        .route("/ws/:channel_id", get(websocket))
+        .route("/ws/{channel_id}", get(websocket))
         .route_service(
             "/manifest.webmanifest",
             ServeFile::new(web_root.join("remote-manifest.webmanifest")),
@@ -4000,7 +4000,7 @@ async fn send_text(
     payload: String,
 ) -> Result<(), String> {
     let bytes = payload.len() as u64;
-    send_socket_message(sender, Message::Text(payload)).await?;
+    send_socket_message(sender, Message::text(payload)).await?;
     metrics.record_egress(bytes);
     Ok(())
 }
@@ -4236,7 +4236,7 @@ async fn prove_relay_socket(
     })
     .map_err(|error| format!("failed to encode relay join challenge: {error}"))?;
     socket
-        .send(Message::Text(frame))
+        .send(Message::text(frame))
         .await
         .map_err(|error| format!("failed to send relay join challenge: {error}"))?;
     let frame = tokio::time::timeout(Duration::from_secs(5), socket.next())

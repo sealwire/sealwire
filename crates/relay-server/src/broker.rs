@@ -110,7 +110,7 @@ pub(crate) async fn check_broker_client_version() -> Result<(), String> {
     url.set_query(None);
     url.set_fragment(None);
 
-    let client = reqwest::Client::builder()
+    let client = relay_http::client::builder()
         .timeout(Duration::from_secs(5))
         .redirect(reqwest::redirect::Policy::none())
         .build()
@@ -1941,7 +1941,7 @@ async fn run_broker_session_scoped(
                 ))
             })?;
             writer
-                .send_now(tokio_tungstenite::tungstenite::Message::Text(proof))
+                .send_now(tokio_tungstenite::tungstenite::Message::text(proof))
                 .await
                 .map_err(BrokerSessionError::before_connected)?;
             let next = receiver
@@ -2275,7 +2275,7 @@ async fn run_broker_session_scoped(
                 heartbeat_seq = heartbeat_seq.wrapping_add(1);
                 let payload = heartbeat_seq.to_be_bytes().to_vec();
                 writer
-                    .send_ping(Message::Ping(payload.clone()))
+                    .send_ping(Message::Ping(payload.clone().into()))
                     .map_err(|error| BrokerSessionError::after_connected(format!("broker heartbeat ping failed: {error}"), connected_at))?;
                 debug!(heartbeat_seq, "sent broker heartbeat ping");
                 awaiting_pong = Some(payload);
@@ -2298,7 +2298,7 @@ async fn run_broker_session_scoped(
                 };
                 let frame = frame.map_err(|error| BrokerSessionError::after_connected(format!("broker receive failed: {error}"), connected_at))?;
                 if let Message::Pong(payload) = &frame {
-                    if awaiting_pong.as_deref() == Some(payload.as_slice()) {
+                    if awaiting_pong.as_deref() == Some(payload.as_ref()) {
                         awaiting_pong = None;
                         debug!(heartbeat_seq, "received broker heartbeat pong");
                     }
@@ -3111,7 +3111,7 @@ async fn handle_relay_hello(
     protocol::add_relay_payload_protocol_version(&mut payload);
     writer.bind_content_epochs(&mut payload);
     writer
-        .send_now(Message::Text(protocol::publish_frame_text(&payload)))
+        .send_now(Message::text(protocol::publish_frame_text(&payload)))
         .await
 }
 
@@ -3156,9 +3156,9 @@ async fn publish_payload(
         &payload,
         OutboundBrokerPayload::EncryptedTerminalFrame { .. }
     ) {
-        writer.send_terminal(Message::Text(frame_text)).await
+        writer.send_terminal(Message::text(frame_text)).await
     } else {
-        writer.send_now(Message::Text(frame_text)).await
+        writer.send_now(Message::text(frame_text)).await
     }
 }
 
@@ -3168,7 +3168,7 @@ fn frame_message_for_payload(writer: &BrokerWriter, payload: &OutboundBrokerPayl
     let mut payload_value = serde_json::to_value(payload).expect("broker payload should serialize");
     protocol::add_relay_payload_protocol_version(&mut payload_value);
     writer.bind_content_epochs(&mut payload_value);
-    Message::Text(protocol::publish_frame_text(&payload_value))
+    Message::text(protocol::publish_frame_text(&payload_value))
 }
 
 async fn publish_targeted_messages(

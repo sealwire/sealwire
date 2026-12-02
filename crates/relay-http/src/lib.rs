@@ -1,5 +1,8 @@
 use axum::http::{header, header::HeaderName, HeaderMap, HeaderValue, Uri};
 
+#[cfg(feature = "client")]
+pub mod client;
+
 pub const DEFAULT_CONNECT_SRC: &str = "'self' http: https: ws: wss:";
 pub const DEFAULT_HSTS_VALUE: &str = "max-age=31536000; includeSubDomains";
 pub const PERMISSIONS_POLICY: &str = "accelerometer=(), ambient-light-sensor=(), autoplay=(), bluetooth=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), publickey-credentials-get=(), usb=(), web-share=(), xr-spatial-tracking=()";

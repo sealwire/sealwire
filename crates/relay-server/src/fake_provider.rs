@@ -2834,7 +2834,7 @@ async fn fake_report_back(
         "{}/api/orchestrator/tools/report_back/call",
         crate::provider::sealwire_relay_url()
     );
-    let request = reqwest::Client::new()
+    let request = relay_http::client::new()
         .post(url)
         .json(&serde_json::json!({ "arguments": arguments, "ask_token": token }));
     if let Err(error) = request.send().await {
@@ -2894,7 +2894,7 @@ async fn fake_peer_call(
         crate::provider::sealwire_relay_url(),
         call.name
     );
-    let request = reqwest::Client::new()
+    let request = relay_http::client::new()
         .post(url)
         .json(&serde_json::json!({ "arguments": call.arguments, "ask_token": token }));
     let envelope = match request.send().await {

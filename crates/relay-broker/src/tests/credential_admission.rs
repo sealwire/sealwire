@@ -154,7 +154,7 @@ async fn assert_wrong_room_recovery_is_limited(orphaned: bool) {
     )
     .await;
     for i in 0..3 {
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .post(format!(
                 "http://{address}/api/public/client/refresh/challenge"
             ))
@@ -266,7 +266,7 @@ async fn review_regression_clients_share_their_issuing_relays_budget() {
     )
     .await;
     for (i, (_, client)) in clients.iter().enumerate() {
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .get(format!("http://{address}/api/public/relays"))
             .bearer_auth(&client.client_refresh_token)
             .send()
@@ -505,7 +505,7 @@ async fn orphaned_clients_share_anonymous_limits_and_cannot_spend_the_former_rel
     )
     .await;
     for (i, (_, client)) in clients.iter().enumerate() {
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .get(format!("http://{address}/api/public/relays"))
             .bearer_auth(&client.client_refresh_token)
             .send()
@@ -614,7 +614,7 @@ async fn a_rotated_token_and_its_grace_token_share_the_relays_budget_across_rout
         SecurityHeadersConfig::default(),
     )
     .await;
-    let http = reqwest::Client::new();
+    let http = relay_http::client::new();
     for (path, token, status) in [
         (
             "device/session",
@@ -699,7 +699,7 @@ async fn a_license_budget_is_shared_even_when_the_relay_identity_changes() {
         (&first, reqwest::StatusCode::OK),
         (&second, reqwest::StatusCode::TOO_MANY_REQUESTS),
     ] {
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .post(format!(
                 "http://{address}/api/public/relay/ws-token/challenge"
             ))
@@ -758,7 +758,7 @@ async fn invalid_signatures_cannot_spend_a_clients_recovery_budget() {
             None,
             "forged",
         );
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .post(format!(
                 "http://{address}/api/public/client/refresh/challenge"
             ))
@@ -801,7 +801,7 @@ async fn anonymous_counter_churn_does_not_fill_the_credential_counter_map() {
         .await
         .unwrap();
     });
-    let http = reqwest::Client::new();
+    let http = relay_http::client::new();
     for i in 0..(RATE_LIMIT_CHURN_TEST_KEYS + 2) {
         let ip = std::net::Ipv4Addr::from(0xc6120000 + i as u32);
         let response = http
@@ -898,7 +898,7 @@ async fn review_regression_revoked_device_cannot_spend_relay_budget() {
         SecurityHeadersConfig::default(),
     )
     .await;
-    let http = reqwest::Client::new();
+    let http = relay_http::client::new();
     let mut unauthorized = 0;
     for _ in 0..120 {
         let r = http

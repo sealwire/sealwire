@@ -4,5 +4,11 @@ version.workspace = true
 edition.workspace = true
 license-file.workspace = true
 
+[features]
+client = ["dep:reqwest", "dep:rustls", "dep:webpki-roots"]
+
 [dependencies]
 axum.workspace = true
+reqwest = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true }
+webpki-roots = { workspace = true, optional = true }

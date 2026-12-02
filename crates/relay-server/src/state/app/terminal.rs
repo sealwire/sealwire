@@ -450,7 +450,7 @@ impl AppState {
                                 Ok(result) => json!({ "id": id, "result": result }),
                                 Err(message) => json!({ "id": id, "error": { "code": -32000, "message": message } }),
                             };
-                            socket.send(Message::Text(response.to_string())).await.map_err(|error| error.to_string())?;
+                            socket.send(Message::text(response.to_string())).await.map_err(|error| error.to_string())?;
                         } else if let Some(id) = id {
                             if let Err(error) = self.native_codex_approval(&terminal.thread_id, &terminal.actor(), &id, &request["result"]).await {
                                 self.push_runtime_log("error", format!("Native approval refused: {error}")).await;
@@ -468,7 +468,7 @@ impl AppState {
                             pending.insert(id.to_string());
                         }
                         self.terminal_scope(&terminal.thread_id, &terminal.actor()).await?;
-                        socket.send(Message::Text(event.to_string())).await.map_err(|error| error.to_string())?;
+                        socket.send(Message::text(event.to_string())).await.map_err(|error| error.to_string())?;
                     }
                 }
             }

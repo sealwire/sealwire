@@ -249,7 +249,9 @@ impl RelayUnderTest {
                 .collect(),
         };
         socket
-            .send(Message::Text(serde_json::to_string(&welcome).unwrap()))
+            .send(Message::Text(
+                serde_json::to_string(&welcome).unwrap().into(),
+            ))
             .await
             .expect("welcome");
         Self {
@@ -278,7 +280,7 @@ impl RelayUnderTest {
             "payload": payload,
         });
         self.socket
-            .send(Message::Text(frame.to_string()))
+            .send(Message::text(frame.to_string()))
             .await
             .expect("broker frame sends");
     }
@@ -294,7 +296,7 @@ impl RelayUnderTest {
             peer: surface_peer(peer, "phone-1"),
         };
         self.socket
-            .send(Message::Text(serde_json::to_string(&frame).unwrap()))
+            .send(Message::text(serde_json::to_string(&frame).unwrap()))
             .await
             .expect("presence sends");
     }

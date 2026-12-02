@@ -827,7 +827,7 @@ impl reqwest::dns::Resolve for PushResolver {
 /// A proxy resolves the host itself, so proxy users keep the old unchecked path, and their
 /// proxy's own host (often loopback or LAN) must not go through [`PushResolver`] either.
 fn build_push_client(lookup: Lookup, proxy: Option<&str>) -> Result<reqwest::Client, String> {
-    let builder = reqwest::Client::builder()
+    let builder = relay_http::client::builder()
         .timeout(std::time::Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none());
     let builder = match proxy {

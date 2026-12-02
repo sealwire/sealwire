@@ -292,7 +292,10 @@ async fn spawn_public_control_mock_with_revokes(
         .route("/api/public/pairing/ws-token", post(pairing_ws_token))
         .route("/api/public/devices", post(device_grant))
         .route("/api/public/clients/grants", post(client_grant))
-        .route("/api/public/devices/:device_id/revoke", post(revoke_device))
+        .route(
+            "/api/public/devices/{device_id}/revoke",
+            post(revoke_device),
+        )
         .route("/api/public/devices/revoke-others", post(revoke_other))
         .layer(axum::middleware::from_fn(
             move |request: axum::extract::Request, next: axum::middleware::Next| {
@@ -353,7 +356,9 @@ async fn spawn_heartbeat_test_broker(respond_to_ping: bool) -> String {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome should serialize"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome should serialize")
+                    .into(),
             ))
             .await
             .expect("welcome should send");
@@ -464,7 +469,8 @@ async fn send_test_hellos(
                         "hello_nonce": "cd".repeat(18),
                     }
                 })
-                .to_string(),
+                .to_string()
+                .into(),
             ))
             .await
             .expect("hello sends");
@@ -1036,7 +1042,8 @@ async fn assert_relay_welcome(url: &url::Url, peer_id: &str, seed: [u8; 32]) {
                 challenge_id,
                 signature,
             })
-            .expect("proof should encode"),
+            .expect("proof should encode")
+            .into(),
         ))
         .await
         .expect("proof should send");
@@ -1272,7 +1279,8 @@ async fn production_session_proves_possession_before_the_public_broker_seats_it(
                         challenge_id,
                         signature,
                     })
-                    .expect("proof"),
+                    .expect("proof")
+                    .into(),
                 ))
                 .await
                 .expect("wrong proof should send");
@@ -1283,7 +1291,7 @@ async fn production_session_proves_possession_before_the_public_broker_seats_it(
                 .expect("frame should decode");
             let rejected_text = match rejected {
                 tokio_tungstenite::tungstenite::Message::Text(text) => text,
-                tokio_tungstenite::tungstenite::Message::Close(_) => String::new(),
+                tokio_tungstenite::tungstenite::Message::Close(_) => String::new().into(),
                 other => panic!("wrong key must not be seated, got {other:?}"),
             };
             assert!(
@@ -1474,7 +1482,7 @@ async fn send_phone_publish(
     });
     socket
         .send(tokio_tungstenite::tungstenite::Message::Text(
-            request.to_string(),
+            request.to_string().into(),
         ))
         .await
         .expect("phone publish should send");
@@ -1629,7 +1637,7 @@ async fn production_session_answers_a_phone_hello_with_the_pinned_identity() {
         });
         socket
             .send(tokio_tungstenite::tungstenite::Message::Text(
-                request.to_string(),
+                request.to_string().into(),
             ))
             .await
             .expect("phone hello should send");
@@ -2422,7 +2430,7 @@ async fn broker_config_public_mode_returns_pending_enrollment_until_cached_regis
     let BrokerConfigResolution::PendingPublicEnrollment(pending) = pending else {
         panic!("expected pending public enrollment");
     };
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     let registration = perform_public_relay_enrollment(&client, &pending, None)
         .await
         .expect("challenge enrollment should succeed");
@@ -2683,7 +2691,7 @@ async fn perform_public_relay_enrollment_uses_relay_keypair_challenge_flow() {
         state_db: std::path::PathBuf::from(&registration_path),
     };
 
-    let registration = perform_public_relay_enrollment(&reqwest::Client::new(), &pending, None)
+    let registration = perform_public_relay_enrollment(&relay_http::client::new(), &pending, None)
         .await
         .expect("automatic relay enrollment should succeed");
 
@@ -4257,7 +4265,9 @@ async fn one_slow_action_does_not_deafen_the_relay_to_every_other_device() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
@@ -4265,11 +4275,14 @@ async fn one_slow_action_does_not_deafen_the_relay_to_every_other_device() {
 
         // A asks the thing that never comes back.
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-threads",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-threads",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("threads request sends");
 
@@ -4289,21 +4302,27 @@ async fn one_slow_action_does_not_deafen_the_relay_to_every_other_device() {
 
         // A asks a SECOND thing, behind its own hung one. Same surface, so it must wait.
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-a-projects",
-                serde_json::json!({ "type": "fetch_projects" }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-a-projects",
+                    serde_json::json!({ "type": "fetch_projects" }),
+                )
+                .into(),
+            ))
             .await
             .expect("A's second request sends");
 
         // B asks something the relay can answer without any provider at all.
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-b",
-                "action-b-projects",
-                serde_json::json!({ "type": "fetch_projects" }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-b",
+                    "action-b-projects",
+                    serde_json::json!({ "type": "fetch_projects" }),
+                )
+                .into(),
+            ))
             .await
             .expect("projects request sends");
 
@@ -4486,18 +4505,23 @@ async fn a_stale_declaration_does_not_overwrite_the_replacement_connections_watc
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
 
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-old",
-                "action-hangs",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-old",
+                    "action-hangs",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("hanging request sends");
         if tokio::time::timeout(Duration::from_secs(2), broker_waits_for_the_hang.notified())
@@ -4521,11 +4545,9 @@ async fn a_stale_declaration_does_not_overwrite_the_replacement_connections_watc
             ),
         ] {
             socket
-                .send(Message::Text(encrypted_action_frame(
-                    "surface-old",
-                    action_id,
-                    request,
-                )))
+                .send(Message::Text(
+                    encrypted_action_frame("surface-old", action_id, request).into(),
+                ))
                 .await
                 .expect("queued request sends");
         }
@@ -4541,7 +4563,9 @@ async fn a_stale_declaration_does_not_overwrite_the_replacement_connections_watc
             };
             socket
                 .send(Message::Text(
-                    serde_json::to_string(&presence).expect("presence serializes"),
+                    serde_json::to_string(&presence)
+                        .expect("presence serializes")
+                        .into(),
                 ))
                 .await
                 .expect("presence sends");
@@ -4551,14 +4575,17 @@ async fn a_stale_declaration_does_not_overwrite_the_replacement_connections_watc
         // really looking at.
         authorize_joined(&script_relay, "surface-new").await;
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-new",
-                "action-live-watch",
-                serde_json::json!({
-                    "type": "watch_threads",
-                    "input": { "thread_ids": ["thread-live"], "device_id": "phone-1" }
-                }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-new",
+                    "action-live-watch",
+                    serde_json::json!({
+                        "type": "watch_threads",
+                        "input": { "thread_ids": ["thread-live"], "device_id": "phone-1" }
+                    }),
+                )
+                .into(),
+            ))
             .await
             .expect("live watch sends");
 
@@ -4703,17 +4730,22 @@ async fn a_result_reaches_the_session_that_asked_again_after_a_reconnect() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-survives",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-survives",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("request sends");
         while let Some(frame) = socket.next().await {
@@ -4772,17 +4804,22 @@ async fn a_result_reaches_the_session_that_asked_again_after_a_reconnect() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-survives",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-survives",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("resend sends");
         while let Some(frame) = socket.next().await {
@@ -4934,17 +4971,22 @@ async fn a_panicking_action_answers_the_device_rather_than_going_quiet() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-panics",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-panics",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("request sends");
         while let Some(frame) = socket.next().await {
@@ -5072,7 +5114,9 @@ async fn an_arrival_queued_before_a_departure_cannot_undo_it() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
@@ -5080,11 +5124,14 @@ async fn an_arrival_queued_before_a_departure_cannot_undo_it() {
 
         // Bury this surface's worker, so anything the router hands it stays unhandled.
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-hangs",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-hangs",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("hanging request sends");
         if tokio::time::timeout(Duration::from_secs(2), broker_waits_for_the_hang.notified())
@@ -5101,18 +5148,23 @@ async fn an_arrival_queued_before_a_departure_cannot_undo_it() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&arrival).expect("presence serializes"),
+                serde_json::to_string(&arrival)
+                    .expect("presence serializes")
+                    .into(),
             ))
             .await
             .expect("presence sends");
         // Behind the arrival in wire order, so its reply is proof the arrival has been
         // dealt with — the hanging request's own reply is not, it comes first either way.
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-after-arrival",
-                serde_json::json!({ "type": "fetch_projects" }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-after-arrival",
+                    serde_json::json!({ "type": "fetch_projects" }),
+                )
+                .into(),
+            ))
             .await
             .expect("marker sends");
         let departure = ServerMessage::Presence {
@@ -5122,7 +5174,9 @@ async fn an_arrival_queued_before_a_departure_cannot_undo_it() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&departure).expect("presence serializes"),
+                serde_json::to_string(&departure)
+                    .expect("presence serializes")
+                    .into(),
             ))
             .await
             .expect("presence sends");
@@ -5259,18 +5313,23 @@ async fn a_frame_queued_before_a_departure_does_not_re_register_the_surface() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
 
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-hangs",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-hangs",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("hanging request sends");
         if tokio::time::timeout(Duration::from_secs(2), broker_waits_for_the_hang.notified())
@@ -5283,22 +5342,28 @@ async fn a_frame_queued_before_a_departure_does_not_re_register_the_surface() {
         // Both queue behind the hang. The second one only exists so the test can tell
         // when the first has run: a watch declaration is answered with nothing.
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-watch",
-                serde_json::json!({
-                    "type": "watch_threads",
-                    "input": { "thread_ids": ["thread-x"], "device_id": "phone-1" }
-                }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-watch",
+                    serde_json::json!({
+                        "type": "watch_threads",
+                        "input": { "thread_ids": ["thread-x"], "device_id": "phone-1" }
+                    }),
+                )
+                .into(),
+            ))
             .await
             .expect("watch request sends");
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-after-watch",
-                serde_json::json!({ "type": "fetch_projects" }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-after-watch",
+                    serde_json::json!({ "type": "fetch_projects" }),
+                )
+                .into(),
+            ))
             .await
             .expect("follow-up request sends");
 
@@ -5309,7 +5374,9 @@ async fn a_frame_queued_before_a_departure_does_not_re_register_the_surface() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&left).expect("presence serializes"),
+                serde_json::to_string(&left)
+                    .expect("presence serializes")
+                    .into(),
             ))
             .await
             .expect("presence sends");
@@ -5466,18 +5533,23 @@ async fn a_late_frame_does_not_rebind_a_device_to_its_closed_connection() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
 
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-old",
-                "action-hangs",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-old",
+                    "action-hangs",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("hanging request sends");
         if tokio::time::timeout(Duration::from_secs(2), broker_waits_for_the_hang.notified())
@@ -5488,11 +5560,14 @@ async fn a_late_frame_does_not_rebind_a_device_to_its_closed_connection() {
         }
 
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-old",
-                "action-late",
-                serde_json::json!({ "type": "fetch_projects" }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-old",
+                    "action-late",
+                    serde_json::json!({ "type": "fetch_projects" }),
+                )
+                .into(),
+            ))
             .await
             .expect("late request sends");
 
@@ -5509,7 +5584,9 @@ async fn a_late_frame_does_not_rebind_a_device_to_its_closed_connection() {
             };
             socket
                 .send(Message::Text(
-                    serde_json::to_string(&presence).expect("presence serializes"),
+                    serde_json::to_string(&presence)
+                        .expect("presence serializes")
+                        .into(),
                 ))
                 .await
                 .expect("presence sends");
@@ -5527,11 +5604,14 @@ async fn a_late_frame_does_not_rebind_a_device_to_its_closed_connection() {
         )
         .await;
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-new",
-                "action-new-heartbeat",
-                serde_json::json!({ "type": "heartbeat", "input": {} }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-new",
+                    "action-new-heartbeat",
+                    serde_json::json!({ "type": "heartbeat", "input": {} }),
+                )
+                .into(),
+            ))
             .await
             .expect("heartbeat sends");
 
@@ -5669,7 +5749,9 @@ async fn a_big_reply_is_not_paced_at_a_surface_the_relay_saw_leave() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
@@ -5684,7 +5766,9 @@ async fn a_big_reply_is_not_paced_at_a_surface_the_relay_saw_leave() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&left).expect("presence serializes"),
+                serde_json::to_string(&left)
+                    .expect("presence serializes")
+                    .into(),
             ))
             .await
             .expect("presence sends");
@@ -5695,11 +5779,14 @@ async fn a_big_reply_is_not_paced_at_a_surface_the_relay_saw_leave() {
         )
         .await;
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-diff",
-                serde_json::json!({ "type": "fetch_workspace_diff" }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-diff",
+                    serde_json::json!({ "type": "fetch_workspace_diff" }),
+                )
+                .into(),
+            ))
             .await
             .expect("diff request sends");
 
@@ -5830,18 +5917,23 @@ async fn a_departure_is_recorded_while_that_surface_is_still_hanging() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
 
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-hangs",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-hangs",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("hanging request sends");
 
@@ -5861,7 +5953,9 @@ async fn a_departure_is_recorded_while_that_surface_is_still_hanging() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&left).expect("presence serializes"),
+                serde_json::to_string(&left)
+                    .expect("presence serializes")
+                    .into(),
             ))
             .await
             .expect("presence sends");
@@ -5982,18 +6076,23 @@ async fn a_full_surface_queue_ends_the_session_rather_than_shedding_a_frame() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
         send_test_hellos(&mut socket, &welcome).await;
 
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-hangs",
-                serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-hangs",
+                    serde_json::json!({ "type": "list_threads", "query": { "limit": 20 } }),
+                )
+                .into(),
+            ))
             .await
             .expect("hanging request sends");
 
@@ -6007,11 +6106,14 @@ async fn a_full_surface_queue_ends_the_session_rather_than_shedding_a_frame() {
 
         for index in 0..(SURFACE_MESSAGE_QUEUE_CAPACITY + overflowed_by) {
             socket
-                .send(Message::Text(encrypted_action_frame(
-                    "surface-a",
-                    &format!("action-buried-{index}"),
-                    serde_json::json!({ "type": "fetch_projects" }),
-                )))
+                .send(Message::Text(
+                    encrypted_action_frame(
+                        "surface-a",
+                        &format!("action-buried-{index}"),
+                        serde_json::json!({ "type": "fetch_projects" }),
+                    )
+                    .into(),
+                ))
                 .await
                 .expect("buried request sends");
         }
@@ -6124,7 +6226,9 @@ async fn a_departing_surface_does_not_stall_the_relay_for_everyone_else() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
@@ -6132,11 +6236,14 @@ async fn a_departing_surface_does_not_stall_the_relay_for_everyone_else() {
 
         // A asks for the big diff.
         socket
-            .send(Message::Text(encrypted_action_frame(
-                "surface-a",
-                "action-diff",
-                serde_json::json!({ "type": "fetch_workspace_diff" }),
-            )))
+            .send(Message::Text(
+                encrypted_action_frame(
+                    "surface-a",
+                    "action-diff",
+                    serde_json::json!({ "type": "fetch_workspace_diff" }),
+                )
+                .into(),
+            ))
             .await
             .expect("diff request sends");
 
@@ -6182,12 +6289,14 @@ async fn a_departing_surface_does_not_stall_the_relay_for_everyone_else() {
                         };
                         socket
                             .send(Message::Text(
-                                serde_json::to_string(&left).expect("presence serializes"),
+                                serde_json::to_string(&left)
+                                    .expect("presence serializes")
+                                    .into(),
                             ))
                             .await
                             .expect("presence sends");
                         socket
-                            .send(Message::Text(encrypted_action_frame(
+                            .send(Message::text(encrypted_action_frame(
                                 "surface-b",
                                 "action-threads",
                                 serde_json::json!({ "type": "list_threads", "query": { "limit": 5 } }),
@@ -6280,7 +6389,9 @@ async fn a_dropped_publish_ends_the_session_instead_of_passing_unnoticed() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
@@ -6291,7 +6402,9 @@ async fn a_dropped_publish_ends_the_session_instead_of_passing_unnoticed() {
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&rate_limited).expect("error serializes"),
+                serde_json::to_string(&rate_limited)
+                    .expect("error serializes")
+                    .into(),
             ))
             .await
             .expect("error sends");
@@ -6436,7 +6549,9 @@ async fn observe_relay_session_with_state(
         };
         socket
             .send(Message::Text(
-                serde_json::to_string(&welcome).expect("welcome serializes"),
+                serde_json::to_string(&welcome)
+                    .expect("welcome serializes")
+                    .into(),
             ))
             .await
             .expect("welcome sends");
@@ -6457,13 +6572,14 @@ async fn observe_relay_session_with_state(
                         "hello_nonce": "cd".repeat(18),
                     }
                 })
-                .to_string(),
+                .to_string()
+                .into(),
             ))
             .await
             .expect("hello sends");
         for frame in frames {
             socket
-                .send(Message::Text(frame))
+                .send(Message::text(frame))
                 .await
                 .expect("frame sends");
         }
@@ -6647,7 +6763,7 @@ async fn public_cached_registration_rejects_activation_override() {
         control_url: Url::parse(&control_url).expect("control url"),
         state_db: std::path::PathBuf::from(&registration_path),
     };
-    perform_public_relay_enrollment(&reqwest::Client::new(), &pending, Some("first-key"))
+    perform_public_relay_enrollment(&relay_http::client::new(), &pending, Some("first-key"))
         .await
         .expect("enroll");
 
@@ -6688,7 +6804,7 @@ async fn registration_watch_diverged_when_cache_removed() {
         control_url: Url::parse(&control_url).expect("control url"),
         state_db: std::path::PathBuf::from(&registration_path),
     };
-    perform_public_relay_enrollment(&reqwest::Client::new(), &pending, None)
+    perform_public_relay_enrollment(&relay_http::client::new(), &pending, None)
         .await
         .expect("enroll");
 
@@ -6950,7 +7066,7 @@ async fn cloud_require_cached_fails_closed_when_registration_replaced() {
         control_url: Url::parse(&control_url).expect("control url"),
         state_db: std::path::PathBuf::from(&registration_path),
     };
-    let registration = perform_public_relay_enrollment(&reqwest::Client::new(), &pending, None)
+    let registration = perform_public_relay_enrollment(&relay_http::client::new(), &pending, None)
         .await
         .expect("enroll");
     let expected_fp = super::lifecycle::bearer_fingerprint(&registration.relay_refresh_token);
@@ -7285,7 +7401,7 @@ async fn registration_and_identity_files_are_mode_0600() {
         control_url: Url::parse(&control_url).expect("control url"),
         state_db: std::path::PathBuf::from(&registration_path),
     };
-    perform_public_relay_enrollment(&reqwest::Client::new(), &pending, None)
+    perform_public_relay_enrollment(&relay_http::client::new(), &pending, None)
         .await
         .expect("enroll");
     use std::os::unix::fs::PermissionsExt;
@@ -7375,7 +7491,7 @@ async fn cloud_activate_cached_registration_emits_witness_without_prompt() {
         control_url: Url::parse(&control_url).unwrap(),
         state_db: std::path::PathBuf::from(&registration_path),
     };
-    perform_public_relay_enrollment(&reqwest::Client::new(), &pending, None)
+    perform_public_relay_enrollment(&relay_http::client::new(), &pending, None)
         .await
         .expect("enroll");
 
@@ -7499,7 +7615,7 @@ async fn enroll_release_reenroll_different_key_lifecycle() {
         control_url: Url::parse(&control_url).unwrap(),
         state_db: std::path::PathBuf::from(&registration_path),
     };
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
 
     let first = perform_public_relay_enrollment(&client, &pending, Some("key-a"))
         .await
@@ -8107,7 +8223,7 @@ async fn already_linked_discards_oneshot_file_input() {
         control_url: Url::parse(&control_url).unwrap(),
         state_db: std::path::PathBuf::from(&registration_path),
     };
-    perform_public_relay_enrollment(&reqwest::Client::new(), &pending, None)
+    perform_public_relay_enrollment(&relay_http::client::new(), &pending, None)
         .await
         .expect("enroll");
 

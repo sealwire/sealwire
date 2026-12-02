@@ -427,7 +427,7 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
             get(list_orchestrator_proposals).post(propose_orchestrator_task),
         )
         .route(
-            "/api/orchestrator/proposals/:proposal_id/confirm",
+            "/api/orchestrator/proposals/{proposal_id}/confirm",
             post(confirm_orchestrator_proposal),
         )
         .route("/api/session/delegate", post(delegate_to_agent))
@@ -440,19 +440,22 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
         .route("/api/session/goal/card", post(act_on_goal_card))
         .route("/api/orchestrator/tools", get(list_orchestrator_tools))
         .route(
-            "/api/orchestrator/tools/:tool_name/call",
+            "/api/orchestrator/tools/{tool_name}/call",
             post(call_orchestrator_tool),
         )
         .route(
-            "/api/orchestrator/proposals/:proposal_id/revise",
+            "/api/orchestrator/proposals/{proposal_id}/revise",
             post(revise_orchestrator_proposal),
         )
         .route(
-            "/api/orchestrator/proposals/:proposal_id/dismiss",
+            "/api/orchestrator/proposals/{proposal_id}/dismiss",
             post(dismiss_orchestrator_proposal),
         )
         .route("/api/providers", get(list_providers))
-        .route("/api/providers/:provider/models", get(list_provider_models))
+        .route(
+            "/api/providers/{provider}/models",
+            get(list_provider_models),
+        )
         .route("/api/session", get(session_snapshot))
         .route("/api/workspace/diff", get(workspace_diff))
         .route("/api/workspace/git-context", get(workspace_git_context))
@@ -477,14 +480,17 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
             "/api/thread/workspace",
             get(thread_workspace).post(pin_thread_workspace),
         )
-        .route("/api/threads/:thread_id/settings", get(thread_settings))
-        .route("/api/threads/:thread_id/skills", get(thread_skills))
+        .route("/api/threads/{thread_id}/settings", get(thread_settings))
+        .route("/api/threads/{thread_id}/skills", get(thread_skills))
         .route("/api/stream", get(session_stream))
         .route("/api/threads", get(list_threads))
-        .route("/api/threads/:thread_id/transcript", get(thread_transcript))
-        .route("/api/threads/:thread_id/rows", get(thread_transcript_rows))
         .route(
-            "/api/threads/:thread_id/entries/:item_id/detail",
+            "/api/threads/{thread_id}/transcript",
+            get(thread_transcript),
+        )
+        .route("/api/threads/{thread_id}/rows", get(thread_transcript_rows))
+        .route(
+            "/api/threads/{thread_id}/entries/{item_id}/detail",
             get(thread_entry_detail),
         )
         .route("/api/allowed-roots", post(update_allowed_roots))
@@ -493,21 +499,21 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
         .route("/api/projects", get(fetch_projects).post(project_action))
         .route("/api/devices", get(list_devices))
         .route(
-            "/api/threads/:thread_id/workspace/repair",
+            "/api/threads/{thread_id}/workspace/repair",
             post(repair_thread_workspace),
         )
-        .route("/api/threads/:thread_id/rename", post(rename_thread))
-        .route("/api/threads/:thread_id/flag", post(flag_thread))
+        .route("/api/threads/{thread_id}/rename", post(rename_thread))
+        .route("/api/threads/{thread_id}/flag", post(flag_thread))
         .route(
-            "/api/threads/:thread_id/presentation",
+            "/api/threads/{thread_id}/presentation",
             post(set_thread_presentation),
         )
-        .route("/api/threads/:thread_id/archive", post(archive_thread))
+        .route("/api/threads/{thread_id}/archive", post(archive_thread))
         .route(
-            "/api/threads/:thread_id/delete",
+            "/api/threads/{thread_id}/delete",
             post(delete_thread_permanently),
         )
-        .route("/api/file-changes/:item_id/apply", post(apply_file_change))
+        .route("/api/file-changes/{item_id}/apply", post(apply_file_change))
         .route(
             "/api/session/start",
             post(start_session).layer(DefaultBodyLimit::max(MAX_LOCAL_MESSAGE_BODY_BYTES)),
@@ -535,9 +541,9 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
         .route("/api/session/review/resolve", post(resolve_review))
         .route("/api/session/workflow/resolve", post(resolve_workflow))
         .route("/api/session/reviews", get(list_reviews))
-        .route("/api/session/asks/:ask_id", get(get_ask_detail))
+        .route("/api/session/asks/{ask_id}", get(get_ask_detail))
         .route(
-            "/api/session/asks/:ask_id/model-request",
+            "/api/session/asks/{ask_id}/model-request",
             post(decide_model_request),
         )
         .route("/api/session/workflows", get(list_workflows))
@@ -553,9 +559,9 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
         .route("/api/session/team/diff", get(team_diff))
         .route("/api/session/team/file", get(team_file))
         .route("/api/comments", get(list_comments).post(create_comment))
-        .route("/api/comments/:comment_id/resolve", post(resolve_comment))
+        .route("/api/comments/{comment_id}/resolve", post(resolve_comment))
         .route(
-            "/api/comments/:comment_id/hand-back",
+            "/api/comments/{comment_id}/hand-back",
             post(hand_back_comment),
         )
         .route(
@@ -563,16 +569,16 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
             get(list_review_ticks).post(tick_review_file),
         )
         .route(
-            "/api/session/reviews/:review_id/delete",
+            "/api/session/reviews/{review_id}/delete",
             post(delete_review),
         )
         .route(
-            "/api/session/reviews/:review_id/accept",
+            "/api/session/reviews/{review_id}/accept",
             post(accept_review),
         )
         .route("/api/pairing/start", post(start_pairing))
         .route(
-            "/api/pairings/:pairing_id/decision",
+            "/api/pairings/{pairing_id}/decision",
             post(decide_pairing_request),
         )
         .route("/api/devices/clear-history", post(clear_device_history))
@@ -580,21 +586,21 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
             "/api/providers/recheck-signed-out",
             post(recheck_signed_out_providers),
         )
-        .route("/api/devices/:device_id/revoke", post(revoke_device))
+        .route("/api/devices/{device_id}/revoke", post(revoke_device))
         .route(
-            "/api/devices/:device_id/revoke-others",
+            "/api/devices/{device_id}/revoke-others",
             post(revoke_other_devices),
         )
-        .route("/api/approvals/:request_id", post(decide_approval))
+        .route("/api/approvals/{request_id}", post(decide_approval))
         .route(
-            "/api/ask-user-questions/:request_id/answer",
+            "/api/ask-user-questions/{request_id}/answer",
             post(submit_ask_user_answer),
         );
 
     let router = match web_assets {
         WebAssets::Embedded => router
             .route("/", get(serve_embedded_index))
-            .route("/static/*path", get(serve_embedded_static_asset)),
+            .route("/static/{*path}", get(serve_embedded_static_asset)),
         WebAssets::Directory(web_root) => router
             .route_service("/", ServeFile::new(web_root.join("index.html")))
             .nest_service("/static", ServeDir::new(web_root)),

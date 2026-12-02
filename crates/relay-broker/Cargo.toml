@@ -29,6 +29,7 @@ tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["json"] }
 
 [dev-dependencies]
+relay-http = { path = "../relay-http", features = ["client"] }
 reqwest.workspace = true
 # `test-util` is NOT part of tokio's `full`, and time-dependent metrics need paused time
 # to be tested without sleeping through a real minute.

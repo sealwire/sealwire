@@ -21,7 +21,7 @@ impl Api {
         let mut secret = [0u8; 32];
         rand::fill(&mut secret);
         Ok(Self {
-            client: reqwest::Client::builder()
+            client: relay_http::client::builder()
                 .no_proxy()
                 .timeout(Duration::from_secs(30))
                 .build()

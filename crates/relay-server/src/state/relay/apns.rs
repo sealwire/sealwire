@@ -265,7 +265,7 @@ mod tests {
         };
         let job = super::super::push::PushJob::new(super::super::push::PushKind::NeedsInput, "t1")
             .with_name(Some("Test session".into()));
-        let client = reqwest::Client::new();
+        let client = relay_http::client::new();
         let request = sender.request(&client, &token, &job, 100).unwrap();
         assert_eq!(request.version(), reqwest::Version::HTTP_2);
         assert_eq!(
@@ -378,7 +378,7 @@ YIogiLN8y4/ImJBxXwYPI5UDKImhRANCAASaWJmtqfsu+Avzcjyp2hAH+Fik1sZA
             device_id: "phone".into(),
             relay_id: "relay-b".into(),
         };
-        let http = reqwest::Client::new();
+        let http = relay_http::client::new();
         for kind in [
             super::super::push::PushKind::NeedsInput,
             super::super::push::PushKind::Completed,
@@ -419,7 +419,7 @@ YIogiLN8y4/ImJBxXwYPI5UDKImhRANCAASaWJmtqfsu+Avzcjyp2hAH+Fik1sZA
             device_id: "phone".into(),
             relay_id: "relay-b".into(),
         };
-        let http = reqwest::Client::new();
+        let http = relay_http::client::new();
         let job = PushJob::new(
             super::super::push::PushKind::Completed,
             "session".repeat(100),

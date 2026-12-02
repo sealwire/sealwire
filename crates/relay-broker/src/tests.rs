@@ -77,7 +77,7 @@ async fn stalled_socket_writes_time_out() {
             std::future::pending::<Result<(), std::io::Error>>().await
         },
     ));
-    let error = send_socket_message(&mut sender, super::Message::Text("hello".to_string()))
+    let error = send_socket_message(&mut sender, super::Message::text("hello"))
         .await
         .expect_err("a stalled writer must time out");
     assert!(error.contains("timed out"));
@@ -131,7 +131,8 @@ async fn surface_batch_flood_is_rejected_without_disconnecting_recipients() {
                         protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                         payload,
                     })
-                    .unwrap(),
+                    .unwrap()
+                    .into(),
                 ))
                 .await
                 .unwrap();
@@ -146,7 +147,8 @@ async fn surface_batch_flood_is_rejected_without_disconnecting_recipients() {
                     protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                     payload: json!({"target_peer_id":"relay-1", "kind":"valid-probe"}),
                 })
-                .unwrap(),
+                .unwrap()
+                .into(),
             ))
             .await
             .unwrap();
@@ -167,7 +169,8 @@ async fn surface_batch_flood_is_rejected_without_disconnecting_recipients() {
                     protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                     payload: json!({"target_peer_id":other_id, "kind":"valid-reply"}),
                 })
-                .unwrap(),
+                .unwrap()
+                .into(),
             ))
             .await
             .unwrap();
@@ -291,7 +294,8 @@ async fn an_overflowing_peer_disconnects_and_releases_its_seat_without_disruptin
                     protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                     payload: json!({"kind": "probe", "target_peer_id": "relay-1", "healthy": true}),
                 })
-                .unwrap(),
+                .unwrap()
+                .into(),
             ))
             .await
             .unwrap();
@@ -447,7 +451,8 @@ async fn next_server_message(
                 challenge_id: challenge_id.clone(),
                 signature,
             })
-            .expect("relay join proof should encode"),
+            .expect("relay join proof should encode")
+            .into(),
         ))
         .await
         .expect("relay join proof should send");
@@ -547,7 +552,7 @@ where
     TReq: serde::Serialize + ?Sized,
 {
     let url = format!("http://{address}{path}");
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     if privileged_control_path(path) {
         if let Some(signing_key) = signing_key_for_bearer(bearer_token) {
             let body = serde_json::to_vec(request).expect("control body should encode");
@@ -658,7 +663,7 @@ async fn public_client_pair(
     let message = client_claim_message(&attestation.claim_id, &attestation.claim_nonce, &relay_id);
     let claim_signature = STANDARD.encode(signing_key.sign(message.as_bytes()).to_bytes());
 
-    reqwest::Client::new()
+    relay_http::client::new()
         .post(format!("http://{address}/api/public/client/claim"))
         .json(&ClientClaimRequest {
             claim_id: attestation.claim_id,
@@ -696,7 +701,7 @@ where
     TReq: serde::Serialize + ?Sized,
     TResp: serde::de::DeserializeOwned,
 {
-    reqwest::Client::new()
+    relay_http::client::new()
         .post(format!("http://{address}{path}"))
         .header(reqwest::header::COOKIE, cookie)
         .json(request)
@@ -714,7 +719,7 @@ async fn public_get<TResp>(address: SocketAddr, path: &str, bearer_token: &str) 
 where
     TResp: serde::de::DeserializeOwned,
 {
-    reqwest::Client::new()
+    relay_http::client::new()
         .get(format!("http://{address}{path}"))
         .bearer_auth(bearer_token)
         .send()
@@ -736,7 +741,7 @@ async fn public_get_with_headers<TResp>(
 where
     TResp: serde::de::DeserializeOwned,
 {
-    let mut request = reqwest::Client::new()
+    let mut request = relay_http::client::new()
         .get(format!("http://{address}{path}"))
         .bearer_auth(bearer_token);
     for (name, value) in headers {
@@ -782,7 +787,7 @@ async fn public_post_with_cookie_response<TReq>(
 where
     TReq: serde::Serialize + ?Sized,
 {
-    reqwest::Client::new()
+    relay_http::client::new()
         .post(format!("http://{address}{path}"))
         .header(reqwest::header::COOKIE, cookie)
         .json(request)
@@ -796,7 +801,7 @@ async fn public_delete_with_cookie_response(
     path: &str,
     cookie: &str,
 ) -> reqwest::Response {
-    reqwest::Client::new()
+    relay_http::client::new()
         .delete(format!("http://{address}{path}"))
         .header(reqwest::header::COOKIE, cookie)
         .send()
@@ -814,7 +819,7 @@ async fn public_post_expect_status<TReq>(
 where
     TReq: serde::Serialize + ?Sized,
 {
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!("http://{address}{path}"))
         .bearer_auth(bearer_token)
         .json(request)
@@ -1224,7 +1229,8 @@ async fn websocket_relays_messages_between_peers() {
                 protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                 payload: json!({"target_peer_id":surface_peer_id, "ciphertext":"abc"}),
             })
-            .expect("client frame should serialize"),
+            .expect("client frame should serialize")
+            .into(),
         ))
         .await
         .expect("publish should send");
@@ -1341,7 +1347,7 @@ async fn websocket_requests_and_replies_never_reach_room_bystanders() {
     next_server_message(&mut bystander).await;
 
     for kind in ["pairing_request", "encrypted_remote_action"] {
-        intended.send(Message::Text(serde_json::to_string(&ClientMessage::Publish {
+        intended.send(Message::text(serde_json::to_string(&ClientMessage::Publish {
             protocol_version: protocol::BROKER_PROTOCOL_VERSION,
             payload: json!({"kind":kind, "target_peer_id":"relay-1", "envelope":{"nonce":"n", "ciphertext":"c"}}),
         }).unwrap())).await.unwrap();
@@ -1367,7 +1373,7 @@ async fn websocket_requests_and_replies_never_reach_room_bystanders() {
         "encrypted_transcript_event",
         "encrypted_terminal_frame",
     ] {
-        relay.send(Message::Text(serde_json::to_string(&ClientMessage::Publish {
+        relay.send(Message::text(serde_json::to_string(&ClientMessage::Publish {
             protocol_version: protocol::BROKER_PROTOCOL_VERSION,
             payload: json!({"kind":kind, "target_peer_id":intended_peer, "envelope":{"nonce":"n", "ciphertext":"c"}}),
         }).unwrap())).await.unwrap();
@@ -1376,7 +1382,7 @@ async fn websocket_requests_and_replies_never_reach_room_bystanders() {
             other => panic!("expected reply, got {other:?}"),
         }
     }
-    relay.send(Message::Text(serde_json::to_string(&ClientMessage::Publish {
+    relay.send(Message::text(serde_json::to_string(&ClientMessage::Publish {
         protocol_version: protocol::BROKER_PROTOCOL_VERSION,
         payload: json!({"kind":"encrypted_remote_action_result", "envelope":{"nonce":"n", "ciphertext":"c"}}),
     }).unwrap())).await.unwrap();
@@ -1481,7 +1487,8 @@ async fn unsupported_broker_protocol_version_gets_error_frame() {
                 "protocol_version": protocol::BROKER_PROTOCOL_VERSION + 1,
                 "payload": {}
             })
-            .to_string(),
+            .to_string()
+            .into(),
         ))
         .await
         .expect("publish should send");
@@ -1515,7 +1522,8 @@ async fn missing_broker_protocol_version_gets_error_frame() {
                 "type": "publish",
                 "payload": {}
             })
-            .to_string(),
+            .to_string()
+            .into(),
         ))
         .await
         .expect("publish should send");
@@ -1694,7 +1702,8 @@ async fn duplicate_relay_connection_replaces_stale_socket() {
                 protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                 payload: json!({"kind":"session_snapshot", "target_peer_id":surface_peer_id}),
             })
-            .expect("client frame should serialize"),
+            .expect("client frame should serialize")
+            .into(),
         ))
         .await
         .expect("replacement relay publish should send");
@@ -2317,7 +2326,7 @@ async fn public_relay_challenge_enrollment_can_issue_registration_and_relay_toke
 
     let signing_key = SigningKey::from_bytes(&[11_u8; 32]);
     let relay_verify_key = STANDARD.encode(signing_key.verifying_key().to_bytes());
-    let challenge: RelayEnrollmentChallengeResponse = reqwest::Client::new()
+    let challenge: RelayEnrollmentChallengeResponse = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/relay-enrollment/challenge"
         ))
@@ -2346,7 +2355,7 @@ async fn public_relay_challenge_enrollment_can_issue_registration_and_relay_toke
             .to_bytes(),
     );
 
-    let enrollment: RelayEnrollmentResponse = reqwest::Client::new()
+    let enrollment: RelayEnrollmentResponse = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/relay-enrollment/complete"
         ))
@@ -2516,7 +2525,7 @@ async fn stolen_refresh_bearer_cannot_mint_a_relay_ws_ticket_or_take_the_seat() 
 
     let ping = b"seat-still-live".to_vec();
     seated
-        .send(Message::Ping(ping.clone()))
+        .send(Message::Ping(ping.clone().into()))
         .await
         .expect("seated relay must stay writable after the rejected mint");
     let frame = tokio::time::timeout(Duration::from_secs(2), seated.next())
@@ -2585,7 +2594,8 @@ async fn stolen_relay_ws_ticket_cannot_take_or_replace_the_seat() {
                 challenge_id: challenge_id.clone(),
                 signature: seated_signature.clone(),
             })
-            .expect("proof"),
+            .expect("proof")
+            .into(),
         ))
         .await
         .expect("proof should send");
@@ -2611,7 +2621,8 @@ async fn stolen_relay_ws_ticket_cannot_take_or_replace_the_seat() {
                 challenge_id: thief_challenge_id.clone(),
                 signature: seated_signature,
             })
-            .expect("replayed proof"),
+            .expect("replayed proof")
+            .into(),
         ))
         .await
         .expect("replay should send");
@@ -2638,7 +2649,7 @@ async fn stolen_relay_ws_ticket_cannot_take_or_replace_the_seat() {
 
     let ping = b"seat-still-live".to_vec();
     seated
-        .send(Message::Ping(ping.clone()))
+        .send(Message::Ping(ping.clone().into()))
         .await
         .expect("original relay must stay writable");
     let frame = tokio::time::timeout(Duration::from_secs(2), seated.next())
@@ -2685,7 +2696,7 @@ async fn stolen_refresh_bearer_cannot_drive_privileged_relay_control() {
         broker_room_id: "room-a".to_string(),
         device_id: "stolen-device".to_string(),
     };
-    let unsigned = reqwest::Client::new()
+    let unsigned = relay_http::client::new()
         .post(format!("http://{address}/api/public/devices"))
         .bearer_auth(bearer)
         .json(&device)
@@ -2748,7 +2759,7 @@ async fn stolen_refresh_bearer_cannot_drive_privileged_relay_control() {
             )
             .to_bytes(),
     );
-    let wrong = reqwest::Client::new()
+    let wrong = relay_http::client::new()
         .post(format!("http://{address}/api/public/pairing/ws-token"))
         .bearer_auth(bearer)
         .header(RELAY_CONTROL_CHALLENGE_HEADER, &challenge.challenge_id)
@@ -2780,7 +2791,7 @@ async fn stolen_refresh_bearer_cannot_drive_privileged_relay_control() {
     let rewritten = String::from_utf8(pairing_body.clone())
         .expect("pairing body")
         .replace("pair-stolen", "pair-rewritten");
-    let rewritten_status = reqwest::Client::new()
+    let rewritten_status = relay_http::client::new()
         .post(format!("http://{address}/api/public/pairing/ws-token"))
         .bearer_auth(bearer)
         .header(RELAY_CONTROL_CHALLENGE_HEADER, &challenge.challenge_id)
@@ -2793,7 +2804,7 @@ async fn stolen_refresh_bearer_cannot_drive_privileged_relay_control() {
         .status();
     assert_ne!(rewritten_status, reqwest::StatusCode::OK);
 
-    let first = reqwest::Client::new()
+    let first = relay_http::client::new()
         .post(format!("http://{address}/api/public/pairing/ws-token"))
         .bearer_auth(bearer)
         .header(RELAY_CONTROL_CHALLENGE_HEADER, &challenge.challenge_id)
@@ -2803,7 +2814,7 @@ async fn stolen_refresh_bearer_cannot_drive_privileged_relay_control() {
         .send()
         .await
         .expect("first pairing proof should send");
-    let second = reqwest::Client::new()
+    let second = relay_http::client::new()
         .post(format!("http://{address}/api/public/pairing/ws-token"))
         .bearer_auth(bearer)
         .header(RELAY_CONTROL_CHALLENGE_HEADER, &challenge.challenge_id)
@@ -2823,7 +2834,7 @@ async fn stolen_refresh_bearer_cannot_drive_privileged_relay_control() {
         "one proof must mint one pairing ticket: {statuses:?}"
     );
 
-    let release = reqwest::Client::new()
+    let release = relay_http::client::new()
         .post(format!("http://{address}/api/public/relay/access/release"))
         .bearer_auth(bearer)
         .json(&AccessReleaseRequest {
@@ -2893,7 +2904,7 @@ async fn relay_control_proof_rejects_wrong_binding_expiry_and_keeps_a_bad_signat
         let path = path.to_string();
         let challenge_id = challenge_id.clone();
         async move {
-            reqwest::Client::new()
+            relay_http::client::new()
                 .post(format!("http://{address}{path}"))
                 .bearer_auth(bearer)
                 .header(RELAY_CONTROL_CHALLENGE_HEADER, challenge_id)
@@ -2970,7 +2981,7 @@ async fn relay_control_proof_rejects_wrong_binding_expiry_and_keeps_a_bad_signat
             )
             .to_bytes(),
     );
-    let wrong_device = reqwest::Client::new()
+    let wrong_device = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/devices/other-device/revoke"
         ))
@@ -2986,7 +2997,7 @@ async fn relay_control_proof_rejects_wrong_binding_expiry_and_keeps_a_bad_signat
         .await
         .expect("wrong device should send");
     assert_ne!(wrong_device.status(), reqwest::StatusCode::OK);
-    let revoked = reqwest::Client::new()
+    let revoked = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/devices/bound-device/revoke"
         ))
@@ -3046,7 +3057,7 @@ async fn relay_control_proof_rejects_wrong_binding_expiry_and_keeps_a_bad_signat
             )
             .to_bytes(),
     );
-    let expired_post = reqwest::Client::new()
+    let expired_post = relay_http::client::new()
         .post(format!("http://{expired_address}/api/public/devices"))
         .bearer_auth(bearer)
         .header(RELAY_CONTROL_CHALLENGE_HEADER, expired.challenge_id)
@@ -3099,7 +3110,7 @@ async fn relay_control_proof_rejects_wrong_binding_expiry_and_keeps_a_bad_signat
         let signature = once_signature.clone();
         let challenge_id = once.challenge_id.clone();
         async move {
-            reqwest::Client::new()
+            relay_http::client::new()
                 .post(format!("http://{address}/api/public/pairing/ws-token"))
                 .bearer_auth(bearer)
                 .header(RELAY_CONTROL_CHALLENGE_HEADER, challenge_id)
@@ -3158,7 +3169,7 @@ async fn stolen_self_hosted_relay_ticket_cannot_take_the_seat() {
         .expect("keyless frame should decode");
     let keyless_text = match keyless_frame {
         Message::Text(text) => text,
-        Message::Close(_) => String::new(),
+        Message::Close(_) => String::new().into(),
         other => panic!("keyless ticket must not be seated, got {other:?}"),
     };
     assert!(
@@ -3210,7 +3221,8 @@ async fn stolen_self_hosted_relay_ticket_cannot_take_the_seat() {
                 challenge_id: challenge_id.clone(),
                 signature: seated_signature.clone(),
             })
-            .expect("proof"),
+            .expect("proof")
+            .into(),
         ))
         .await
         .expect("proof should send");
@@ -3253,7 +3265,8 @@ async fn stolen_self_hosted_relay_ticket_cannot_take_the_seat() {
                 challenge_id: thief_challenge_id.clone(),
                 signature: STANDARD.encode(wrong_key.sign(&wrong_message).to_bytes()),
             })
-            .expect("wrong proof"),
+            .expect("wrong proof")
+            .into(),
         ))
         .await
         .expect("wrong proof should send");
@@ -3273,7 +3286,7 @@ async fn stolen_self_hosted_relay_ticket_cannot_take_the_seat() {
 
     let ping = b"self-hosted-seat".to_vec();
     seated
-        .send(Message::Ping(ping.clone()))
+        .send(Message::Ping(ping.clone().into()))
         .await
         .expect("original relay must stay writable");
     let frame = tokio::time::timeout(Duration::from_secs(2), seated.next())
@@ -3858,7 +3871,7 @@ async fn public_pairing_and_device_tokens_work_end_to_end() {
         .expect("device surface should close");
     let _left = next_server_message(&mut relay).await;
 
-    let refreshed: DeviceWsTokenResponse = reqwest::Client::new()
+    let refreshed: DeviceWsTokenResponse = relay_http::client::new()
         .post(format!("http://{address}/api/public/device/ws-token"))
         .bearer_auth(&device_grant.device_refresh_token)
         .send()
@@ -4045,7 +4058,8 @@ async fn approve_pairing_seat(
                     "envelope": {},
                 }),
             })
-            .expect("publish should encode"),
+            .expect("publish should encode")
+            .into(),
         ))
         .await
         .expect("relay publish should send");
@@ -4266,7 +4280,7 @@ async fn public_client_session_cookie_can_list_relays() {
         .expect("client session response should decode");
     assert_eq!(session.client_id, grant.client_id);
 
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .header(reqwest::header::COOKIE, cookie)
         .send()
@@ -4319,7 +4333,7 @@ async fn cookie_authenticated_relay_directory_is_no_store() {
     .expect("client session request should succeed");
     let cookie = set_cookie_name_value(&session_response);
 
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .header(reqwest::header::COOKIE, cookie)
         .send()
@@ -4393,7 +4407,7 @@ async fn signed_refresh_request_with_origin(
     client_id: &str,
     room: Option<&str>,
 ) -> serde_json::Value {
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/client/refresh/challenge"
         ))
@@ -4429,7 +4443,7 @@ async fn redeem_signed_refresh(
     address: SocketAddr,
     request: &serde_json::Value,
 ) -> reqwest::Response {
-    reqwest::Client::new()
+    relay_http::client::new()
         .post(format!("http://{address}/api/public/client/refresh"))
         .json(request)
         .send()
@@ -4491,7 +4505,7 @@ fn refresh_init_body(
 async fn public_signed_refresh_cannot_be_redeemed_under_another_origin() {
     let (address, key, client) = review_refresh_fixture(81).await;
     let request = signed_refresh_request(address, &key, &client.client_id, None).await;
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!("http://{address}/api/public/client/refresh"))
         .header(reqwest::header::HOST, "other-broker.example")
         .json(&request)
@@ -4538,7 +4552,7 @@ async fn public_lost_refresh_challenge_allows_recovery_after_broker_restart() {
         SecurityHeadersConfig::default(),
     )
     .await;
-    let lost = reqwest::Client::new()
+    let lost = relay_http::client::new()
         .post(format!("http://{restarted}/api/public/client/refresh"))
         .header(reqwest::header::HOST, address.to_string())
         .json(&request)
@@ -4550,7 +4564,7 @@ async fn public_lost_refresh_challenge_allows_recovery_after_broker_restart() {
     let fresh =
         signed_refresh_request_with_origin(restarted, address, &key, &client.client_id, None).await;
     assert_ne!(fresh["challenge_id"], request["challenge_id"]);
-    let restored = reqwest::Client::new()
+    let restored = relay_http::client::new()
         .post(format!("http://{restarted}/api/public/client/refresh"))
         .header(reqwest::header::HOST, address.to_string())
         .json(&fresh)
@@ -4573,7 +4587,7 @@ async fn public_lost_refresh_challenge_allows_recovery_after_broker_restart() {
 #[tokio::test]
 async fn public_unsigned_refresh_challenge_cannot_reveal_pairing() {
     let (address, _, client) = review_refresh_fixture(82).await;
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/client/refresh/challenge"
         ))
@@ -4594,7 +4608,7 @@ async fn public_unsigned_refresh_challenge_cannot_reveal_pairing() {
 async fn public_refresh_challenges_are_bounded_per_client() {
     let (address, key, client) = review_refresh_fixture(83).await;
     for index in 0..5 {
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .post(format!(
                 "http://{address}/api/public/client/refresh/challenge"
             ))
@@ -4627,7 +4641,7 @@ async fn public_signed_refresh_rejects_ungranted_rooms_and_other_devices() {
         ("room-not-granted", "review-phone"),
         ("room-a", "other-device"),
     ] {
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .post(format!(
                 "http://{address}/api/public/client/refresh/challenge"
             ))
@@ -4694,14 +4708,14 @@ async fn public_signed_refresh_restores_cookies_without_a_refresh_token() {
     assert_eq!(payload["client_id"], client.client_id);
     assert_eq!(payload["device"]["device_id"], device_id);
     assert!(payload.get("client_refresh_token").is_none());
-    let directory = reqwest::Client::new()
+    let directory = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .header(reqwest::header::COOKIE, &cookies)
         .send()
         .await
         .expect("directory request completes");
     assert_eq!(directory.status(), reqwest::StatusCode::OK);
-    let ws = reqwest::Client::new()
+    let ws = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/device/room-a/ws-token"
         ))
@@ -4766,7 +4780,7 @@ async fn public_signed_refresh_rejects_wrong_keys_and_revoked_clients() {
     assert_eq!(response.status(), reqwest::StatusCode::OK);
     let cookie = set_cookie_name_value(&response);
     let pending = signed_refresh_request(address, &key, &client.client_id, None).await;
-    let revoke = reqwest::Client::new()
+    let revoke = relay_http::client::new()
         .delete(format!("http://{address}/api/public/client"))
         .header(reqwest::header::COOKIE, cookie)
         .send()
@@ -4823,7 +4837,7 @@ async fn public_client_refresh_token_can_rotate() {
     // The rotated-away token stays valid within the rotation grace window, so a
     // client that never received the fresh credential is not locked out (explicit
     // revocation still cuts access immediately — covered by the revoke tests).
-    let old_token_response = reqwest::Client::new()
+    let old_token_response = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .bearer_auth(&grant.client_refresh_token)
         .send()
@@ -4869,7 +4883,7 @@ async fn public_client_session_cookie_can_rotate() {
     .expect("client session request should succeed");
     let original_cookie = set_cookie_name_value(&session_response);
 
-    let rotate_response = reqwest::Client::new()
+    let rotate_response = relay_http::client::new()
         .post(format!("http://{address}/api/public/client/rotate"))
         .header(reqwest::header::COOKIE, original_cookie.clone())
         .json(&serde_json::json!({}))
@@ -4892,7 +4906,7 @@ async fn public_client_session_cookie_can_rotate() {
     // The pre-rotation cookie stays valid within the rotation grace window (a
     // browser that missed the Set-Cookie must not be locked out); revocation
     // tests cover the immediate-cutoff path.
-    let old_cookie_response = reqwest::Client::new()
+    let old_cookie_response = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .header(reqwest::header::COOKIE, original_cookie)
         .send()
@@ -4900,7 +4914,7 @@ async fn public_client_session_cookie_can_rotate() {
         .expect("old cookie request should complete");
     assert_eq!(old_cookie_response.status(), reqwest::StatusCode::OK);
 
-    let new_cookie_response = reqwest::Client::new()
+    let new_cookie_response = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .header(reqwest::header::COOKIE, rotated_cookie)
         .send()
@@ -4948,7 +4962,7 @@ async fn public_client_session_cookie_fails_after_revoke() {
     .expect("client session request should succeed");
     let cookie = set_cookie_name_value(&session_response);
 
-    let revoke_response = reqwest::Client::new()
+    let revoke_response = relay_http::client::new()
         .delete(format!("http://{address}/api/public/client"))
         .header(reqwest::header::COOKIE, cookie.clone())
         .send()
@@ -4965,7 +4979,7 @@ async fn public_client_session_cookie_fails_after_revoke() {
     assert_eq!(revoke.revoked_identity_count, 1);
     assert_eq!(revoke.revoked_grant_count, 1);
 
-    let old_token_response = reqwest::Client::new()
+    let old_token_response = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .bearer_auth(&grant.client_refresh_token)
         .send()
@@ -4976,7 +4990,7 @@ async fn public_client_session_cookie_fails_after_revoke() {
         reqwest::StatusCode::UNAUTHORIZED
     );
 
-    let old_cookie_response = reqwest::Client::new()
+    let old_cookie_response = relay_http::client::new()
         .get(format!("http://{address}/api/public/relays"))
         .header(reqwest::header::COOKIE, cookie)
         .send()
@@ -5344,7 +5358,7 @@ async fn public_device_ws_token_scoped_prefers_bearer_over_stale_room_cookie() {
     // The frontend falls back to Authorization bearer if cookie establishment
     // fails, but browsers may still attach a stale per-room cookie. The bearer
     // must win or the fallback is masked by the stale cookie and returns 401.
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/device/room-a/ws-token"
         ))
@@ -5548,7 +5562,7 @@ async fn repeated_invalid_device_refresh_token_use_is_tracked() {
     .await;
 
     for _ in 0..2 {
-        let response = reqwest::Client::new()
+        let response = relay_http::client::new()
             .post(format!("http://{address}/api/public/device/ws-token"))
             .bearer_auth(&revoked.device_refresh_token)
             .json(&serde_json::json!({}))
@@ -5670,7 +5684,7 @@ fn enrollment_locks_stop_at_the_cap_and_idle_ones_give_way() {
 #[tokio::test]
 async fn public_api_bodies_are_capped_before_they_are_parsed() {
     let address = spawn_public_mode_app().await;
-    let status = reqwest::Client::new()
+    let status = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/relay-enrollment/challenge"
         ))
@@ -5761,7 +5775,7 @@ async fn public_device_session_cookie_fails_after_revoke() {
     )
     .await;
 
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!("http://{address}/api/public/device/ws-token"))
         .header(reqwest::header::COOKIE, cookie)
         .json(&serde_json::json!({}))
@@ -5835,7 +5849,7 @@ async fn credential_admission_paired_phone_survives_exhausted_anonymous_budget()
         SecurityHeadersConfig::default(),
     )
     .await;
-    let http = reqwest::Client::new();
+    let http = relay_http::client::new();
     for _ in 0..2 {
         let response = http
             .post(format!(
@@ -5881,7 +5895,7 @@ async fn public_api_global_rate_limit_bounds_distinct_client_ips() {
     )
     .await;
 
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     let url = format!("http://{address}/api/public/relay-enrollment/challenge");
     let body = RelayEnrollmentChallengeRequest {
         relay_verify_key: seeded_relay_verify_key(),
@@ -6440,11 +6454,11 @@ async fn websocket_publish_rate_limit_rejects_messages_without_closing_socket() 
     .expect("client frame should serialize");
 
     relay
-        .send(Message::Text(publish_frame.clone()))
+        .send(Message::text(publish_frame.clone()))
         .await
         .expect("first publish should send");
     relay
-        .send(Message::Text(publish_frame.clone()))
+        .send(Message::text(publish_frame.clone()))
         .await
         .expect("second publish should send");
 
@@ -6458,7 +6472,7 @@ async fn websocket_publish_rate_limit_rejects_messages_without_closing_socket() 
     }
 
     relay
-        .send(Message::Text(publish_frame))
+        .send(Message::text(publish_frame))
         .await
         .expect("third publish should still send on same socket");
     let second_error = next_server_message(&mut relay).await;
@@ -6503,7 +6517,7 @@ async fn default_surface_publish_budget_carries_a_minute_of_terminal_typing() {
             let request = ClientMessage::Publish { protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                 payload: json!({ "kind": "encrypted_remote_action", "target_peer_id": "relay-1", "action": "write_terminal",
                     "envelope": { "nonce": "n".repeat(32), "ciphertext": "c".repeat(1024) }, "action_id": index }) };
-            phone.send(Message::Text(serde_json::to_string(&request).unwrap())).await.unwrap();
+            phone.send(Message::text(serde_json::to_string(&request).unwrap())).await.unwrap();
             match next_server_message(&mut relay).await {
                 ServerMessage::Message { payload, .. } => assert_eq!(payload["action_id"], index),
                 other => panic!("terminal input was not forwarded: {other:?}"),
@@ -6535,7 +6549,7 @@ async fn a_message_far_past_the_frame_cap_is_cut_off_before_it_is_buffered() {
 
     // The broker may hang up mid-send, which is the point.
     let _ = socket
-        .send(Message::Text("x".repeat(4 * 1024 * 1024)))
+        .send(Message::text("x".repeat(4 * 1024 * 1024)))
         .await;
     let reply = tokio::time::timeout(std::time::Duration::from_secs(5), socket.next())
         .await
@@ -6575,7 +6589,9 @@ async fn oversized_client_frames_are_rejected() {
     let (mut socket, _) = connect_async(&url).await.expect("socket should connect");
     let _welcome = next_server_message(&mut socket).await;
     socket
-        .send(Message::Text("x".repeat(MIN_MAX_TEXT_FRAME_BYTES + 1)))
+        .send(Message::Text(
+            "x".repeat(MIN_MAX_TEXT_FRAME_BYTES + 1).into(),
+        ))
         .await
         .expect("oversized frame should send");
 
@@ -6702,7 +6718,9 @@ async fn banned_socket_ip_gets_403_on_health() {
         trusted_ip_header: None,
     };
     let address = spawn_app_with_guard(guard).await;
-    let response = reqwest::get(format!("http://{address}/api/health"))
+    let response = relay_http::client::new()
+        .get(format!("http://{address}/api/health"))
+        .send()
         .await
         .expect("request should complete");
     assert_eq!(response.status(), reqwest::StatusCode::FORBIDDEN);
@@ -6715,7 +6733,9 @@ async fn unbanned_socket_ip_reaches_health() {
         trusted_ip_header: None,
     };
     let address = spawn_app_with_guard(guard).await;
-    let response = reqwest::get(format!("http://{address}/api/health"))
+    let response = relay_http::client::new()
+        .get(format!("http://{address}/api/health"))
+        .send()
         .await
         .expect("request should complete");
     assert_eq!(response.status(), reqwest::StatusCode::OK);
@@ -6742,7 +6762,7 @@ async fn banned_client_via_trusted_forwarded_header_gets_403() {
         trusted_ip_header: Some("x-forwarded-for".parse().expect("valid header name")),
     };
     let address = spawn_app_with_guard(guard).await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
 
     // The banned client IP arrives via the trusted forwarded header -> 403,
     // even though the socket IP (127.0.0.1) is not itself banned.
@@ -6778,7 +6798,7 @@ async fn duplicate_forwarded_headers_use_the_proxy_appended_value() {
         trusted_ip_header: Some("x-forwarded-for".parse().unwrap()),
     })
     .await;
-    let banned = reqwest::Client::new()
+    let banned = relay_http::client::new()
         .get(format!("http://{address}/api/health"))
         .headers(headers.clone())
         .send()
@@ -6792,7 +6812,7 @@ async fn duplicate_forwarded_headers_use_the_proxy_appended_value() {
         trusted_ip_header: Some("x-forwarded-for".parse().unwrap()),
     })
     .await;
-    let allowed = reqwest::Client::new()
+    let allowed = relay_http::client::new()
         .get(format!("http://{address2}/api/health"))
         .headers(headers)
         .send()
@@ -6816,7 +6836,7 @@ async fn per_ip_rate_limit_keys_on_forwarded_client_ip() {
     )
     .await;
 
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     let url = format!("http://{address}/api/public/relay/ws-token");
     let body = RelayWsTokenRequest {
         relay_id: "relay-1".to_string(),
@@ -6977,7 +6997,7 @@ async fn enroll_relay(
     let signing_key = signing_key_for_seed_label(seed_label);
     let verify_key_b64 = STANDARD.encode(signing_key.verifying_key().to_bytes());
 
-    let challenge_resp = reqwest::Client::new()
+    let challenge_resp = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/relay-enrollment/challenge"
         ))
@@ -7004,7 +7024,7 @@ async fn enroll_relay(
     );
     let sig_b64 = STANDARD.encode(signing_key.sign(msg.as_bytes()).to_bytes());
 
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/relay-enrollment/complete"
         ))
@@ -7196,7 +7216,7 @@ async fn enrollment_rejects_legacy_license_code_wire_field() {
     };
     let signing_key = SigningKey::from_bytes(&seed);
     let verify_key_b64 = STANDARD.encode(signing_key.verifying_key().to_bytes());
-    let challenge_resp = reqwest::Client::new()
+    let challenge_resp = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/relay-enrollment/challenge"
         ))
@@ -7214,7 +7234,7 @@ async fn enrollment_rejects_legacy_license_code_wire_field() {
         challenge.challenge_id, challenge.challenge
     );
     let sig_b64 = STANDARD.encode(signing_key.sign(msg.as_bytes()).to_bytes());
-    let resp = reqwest::Client::new()
+    let resp = relay_http::client::new()
         .post(format!(
             "http://{address}/api/public/relay-enrollment/complete"
         ))
@@ -7414,7 +7434,7 @@ async fn device_grant_invalid_bearer_hides_access_state() {
 async fn ws_token_access_check_requires_auth_first() {
     let access = std::sync::Arc::new(FakeTokenAccessStrategy::new(None));
     let address = spawn_public_mode_app_with_access(access).await;
-    let response = reqwest::Client::new()
+    let response = relay_http::client::new()
         .post(format!("http://{address}/api/public/relay/ws-token"))
         .json(&RelayWsTokenRequest {
             relay_id: "no-such-relay".to_string(),
@@ -7529,7 +7549,7 @@ async fn admin_stats_contain_no_commercial_attribution() {
     let enrolled = enroll_relay(address, "admin-neutral", None)
         .await
         .expect("enroll");
-    let ok = reqwest::Client::new()
+    let ok = relay_http::client::new()
         .get(format!("http://{address}/api/admin/stats"))
         .bearer_auth(token.as_ref())
         .send()
@@ -8992,7 +9012,7 @@ async fn admin_stats_disabled_is_indistinguishable_from_missing_route() {
     // With no admin token configured the route is not mounted, so hitting it must
     // look exactly like any other unknown path (same 404, same body) — no telltale.
     let address = spawn_public_mode_app_full(None).await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
 
     let admin = client
         .get(format!("http://{address}/api/admin/stats"))
@@ -9019,7 +9039,7 @@ async fn admin_stats_disabled_is_indistinguishable_from_missing_route() {
 async fn admin_stats_requires_valid_token_and_returns_stats() {
     let token: std::sync::Arc<str> = std::sync::Arc::from("s3cret-operator-token");
     let address = spawn_public_mode_app_full(Some(token.clone())).await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
 
     // Missing token → 401.
     let no_token = client
@@ -9131,7 +9151,7 @@ async fn a_relays_designed_publish_cadence_is_not_rate_limited() {
     // real streaming rate.
     for _ in 0..300 {
         relay
-            .send(Message::Text(publish_frame.clone()))
+            .send(Message::text(publish_frame.clone()))
             .await
             .expect("publish should send");
     }
@@ -9159,7 +9179,7 @@ async fn an_api_flood_from_many_addresses_cannot_refuse_a_relays_publish() {
         trusted_ip_header: Some("x-forwarded-for".parse().expect("valid header name")),
     };
     let address = spawn_app_with_guard_and_hardening(guard, BrokerHardeningConfig::default()).await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     for index in 0..RATE_LIMIT_CHURN_TEST_KEYS {
         client
             .post(format!("http://{address}/api/public/relay/ws-token"))
@@ -9198,7 +9218,8 @@ async fn an_api_flood_from_many_addresses_cannot_refuse_a_relays_publish() {
                 protocol_version: protocol::BROKER_PROTOCOL_VERSION,
                 payload: json!({"target_peer_id":"absent-peer", "ciphertext": "abc"}),
             })
-            .expect("client frame should serialize"),
+            .expect("client frame should serialize")
+            .into(),
         ))
         .await
         .expect("publish should send");
@@ -9248,7 +9269,7 @@ async fn a_surface_is_still_held_to_the_tighter_publish_budget() {
     .expect("client frame should serialize");
     for _ in 0..4 {
         surface
-            .send(Message::Text(publish_frame.clone()))
+            .send(Message::text(publish_frame.clone()))
             .await
             .expect("publish should send");
     }
@@ -9328,7 +9349,7 @@ async fn publish_until_error(
     let (mut writer, mut reader) = socket.split();
     let sender = tokio::spawn(async move {
         for _ in 0..count {
-            if writer.send(Message::Text(frame.clone())).await.is_err() {
+            if writer.send(Message::text(frame.clone())).await.is_err() {
                 break;
             }
         }
@@ -9933,7 +9954,7 @@ async fn an_idle_completed_minute_still_reports_its_peak_and_warning() {
 async fn reported_egress_equals_the_bytes_clients_actually_received() {
     let token: std::sync::Arc<str> = std::sync::Arc::from("s3cret-operator-token");
     let address = spawn_public_mode_app_full(Some(token.clone())).await;
-    let http = reqwest::Client::new();
+    let http = relay_http::client::new();
 
     let egress_now = |http: reqwest::Client, token: std::sync::Arc<str>| async move {
         let body: serde_json::Value = http
@@ -10010,7 +10031,7 @@ async fn reported_egress_equals_the_bytes_clients_actually_received() {
     })
     .expect("publish frame serializes");
     sender
-        .send(Message::Text(publish))
+        .send(Message::text(publish))
         .await
         .expect("publish should send");
 
@@ -10235,7 +10256,7 @@ async fn sliding_window_rate_limiter_bounds_unique_key_churn() {
 async fn a_rejected_join_counts_its_error_frame_as_egress() {
     let token: std::sync::Arc<str> = std::sync::Arc::from("s3cret-operator-token");
     let address = spawn_public_mode_app_full(Some(token.clone())).await;
-    let http = reqwest::Client::new();
+    let http = relay_http::client::new();
 
     let egress_now = |http: reqwest::Client, token: std::sync::Arc<str>| async move {
         let body: serde_json::Value = http
@@ -10319,7 +10340,7 @@ async fn a_frame_cap_below_the_relays_fixed_size_is_raised_to_it() {
 
     // A chunk the size the relay actually produces, just under its fixed 64KiB ceiling.
     relay
-        .send(Message::Text(large_publish_frame(60 * 1024)))
+        .send(Message::text(large_publish_frame(60 * 1024)))
         .await
         .expect("publish should send");
 
@@ -10387,7 +10408,7 @@ async fn get_with_edge_header(
     path: &str,
     edge_secret: Option<&str>,
 ) -> reqwest::Response {
-    let mut request = reqwest::Client::new().get(format!("http://{address}{path}"));
+    let mut request = relay_http::client::new().get(format!("http://{address}{path}"));
     if let Some(secret) = edge_secret {
         request = request.header(DEFAULT_ORIGIN_AUTH_HEADER, secret);
     }
@@ -10492,7 +10513,7 @@ async fn edge_requests_reach_the_public_control_plane() {
     };
     let url = format!("http://{address}/api/public/relay-enrollment/challenge");
 
-    let direct = reqwest::Client::new()
+    let direct = relay_http::client::new()
         .post(&url)
         .json(&body)
         .send()
@@ -10500,7 +10521,7 @@ async fn edge_requests_reach_the_public_control_plane() {
         .expect("request should complete");
     assert_eq!(direct.status(), reqwest::StatusCode::FORBIDDEN);
 
-    let via_edge = reqwest::Client::new()
+    let via_edge = relay_http::client::new()
         .post(&url)
         .header(DEFAULT_ORIGIN_AUTH_HEADER, EDGE_SECRET)
         .json(&body)
@@ -10612,7 +10633,7 @@ async fn origin_auth_stays_scoped_to_the_public_router_when_merged() {
     let ready = get_with_edge_header(address, "/api/private/ready", None).await;
     assert_eq!(ready.status(), reqwest::StatusCode::OK);
 
-    let admin = reqwest::Client::new()
+    let admin = relay_http::client::new()
         .get(format!("http://{address}/api/private/admin/licenses"))
         .header("cf-access-jwt-assertion", "opaque-test-assertion")
         .send()
@@ -10655,7 +10676,7 @@ async fn a_spoofed_edge_ip_off_the_edge_cannot_dodge_a_ban_or_spend_a_victims_bu
     )
     .layer(middleware::from_fn_with_state(ban_guard, reject_banned_ips));
     let address = serve_router(app).await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     let get_root = |edge_ip: &'static str, secret: Option<&'static str>| {
         let mut request = client
             .get(format!("http://{address}/"))
@@ -10735,7 +10756,7 @@ async fn audit_public_api_budget_is_per_ipv6_network_not_per_address() {
         },
     )
     .await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     let url = format!("http://{address}/api/public/client/claim");
     let body = serde_json::json!({ "claim_id": "x", "claim_signature": "x" });
     let send = |ip: &'static str| {
@@ -10785,7 +10806,7 @@ async fn audit_one_address_cannot_fill_the_shared_budget_by_spreading_over_route
         },
     )
     .await;
-    let client = reqwest::Client::new();
+    let client = relay_http::client::new();
     let send = |get: bool, path: &'static str, ip: &'static str| {
         let client = client.clone();
         let url = format!("http://{address}{path}");

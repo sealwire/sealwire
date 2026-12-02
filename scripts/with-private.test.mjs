@@ -96,7 +96,7 @@ async function makeFixture() {
   git(repo, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "init", "--no-verify");
 
   // The private checkout. PRIVATE_MARKER stands in for "closed sources are
-  // here"; relay-api and optional relay-broker paths are rewritten on the way in.
+  // here"; every ../agent-relay/crates path is rewritten on the way in.
   mkdirSync(path.join(priv, "src"), { recursive: true });
   writeFileSync(path.join(priv, "PRIVATE_MARKER"), "closed sources\n");
   writeFileSync(
@@ -104,7 +104,8 @@ async function makeFixture() {
     '[package]\nname = "sealwire-private"\nversion = "0.1.0"\n\n' +
       "[dependencies]\n" +
       'relay-api = { path = "../agent-relay/crates/relay-api" }\n' +
-      'relay-broker = { path = "../agent-relay/crates/relay-broker", optional = true }\n'
+      'relay-broker = { path = "../agent-relay/crates/relay-broker", optional = true }\n' +
+      'relay-http = { path = "../agent-relay/crates/relay-http", features = ["client"], optional = true }\n'
   );
   writeFileSync(path.join(priv, "src/lib.rs"), "// the real thing\n");
 
@@ -169,7 +170,7 @@ test("the swap excludes the private checkout's node_modules", async () => {
   assert.ok(isStub(repo), "stub was not restored after the filtered swap");
 });
 
-test("swap rewrites relay-api and relay-broker paths then restores stub and lock", async () => {
+test("swap rewrites public crate paths then restores stub and lock", async () => {
   const { repo, priv } = await makeFixture();
 
   const res = run(repo, priv, [
@@ -179,8 +180,8 @@ test("swap rewrites relay-api and relay-broker paths then restores stub and lock
       "set -e",
       'grep -F \'path = "../relay-api"\' crates/sealwire-private/Cargo.toml',
       'grep -F \'path = "../relay-broker"\' crates/sealwire-private/Cargo.toml',
-      '! grep -F \'../agent-relay/crates/relay-api\' crates/sealwire-private/Cargo.toml',
-      '! grep -F \'../agent-relay/crates/relay-broker\' crates/sealwire-private/Cargo.toml',
+      'grep -F \'path = "../relay-http"\' crates/sealwire-private/Cargo.toml',
+      '! grep -F \'../agent-relay/crates\' crates/sealwire-private/Cargo.toml',
     ].join(" && "),
   ]);
 

@@ -197,7 +197,7 @@ async fn get_status_and_body(
     path: &str,
     secret: Option<&str>,
 ) -> (u16, String) {
-    let mut request = reqwest::Client::new().get(format!("http://{address}{path}"));
+    let mut request = relay_http::client::new().get(format!("http://{address}{path}"));
     if let Some(secret) = secret {
         request = request.header(DEFAULT_ORIGIN_AUTH_HEADER, secret);
     }

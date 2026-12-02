@@ -399,7 +399,7 @@ fn seal_outbound(
                 .to_string(),
         );
     };
-    Ok(signer.seal_frame_text(text)?.map(Message::Text))
+    Ok(signer.seal_frame_text(text)?.map(Message::text))
 }
 
 /// The scheduling policy, generic over where frames go and where presence comes from.

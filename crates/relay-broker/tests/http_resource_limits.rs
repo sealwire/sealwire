@@ -44,7 +44,7 @@ async fn exhausting_file_descriptors_does_not_stop_the_broker() {
             .spawn()
             .unwrap(),
     ));
-    let client = reqwest::Client::builder()
+    let client = relay_http::client::builder()
         .timeout(Duration::from_secs(1))
         .build()
         .unwrap();

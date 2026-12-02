@@ -384,7 +384,7 @@ enum ReleaseHttpError {
 }
 
 fn build_release_client() -> Result<reqwest::Client, String> {
-    reqwest::Client::builder()
+    relay_http::client::builder()
         .redirect(Policy::none())
         .timeout(release_timeout())
         .build()

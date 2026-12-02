@@ -29228,7 +29228,7 @@ mod double_approve_race {
             Router::new()
                 .route("/api/public/devices", post(device_grant))
                 .route("/api/public/clients/grants", post(client_grant))
-                .route("/api/public/devices/:device_id/revoke", post(revoke)),
+                .route("/api/public/devices/{device_id}/revoke", post(revoke)),
         );
         let listener = TcpListener::bind(("127.0.0.1", 0))
             .await
@@ -41524,7 +41524,10 @@ mod pairing_qr_replacement {
                 .route("/api/public/pairing/ws-token", post(issue_pairing_ticket))
                 .route("/api/public/devices", post(issue_device_grant))
                 .route("/api/public/clients/grants", post(issue_client_grant))
-                .route("/api/public/devices/:device_id/revoke", post(revoke_device))
+                .route(
+                    "/api/public/devices/{device_id}/revoke",
+                    post(revoke_device),
+                )
                 .with_state(cloud.clone()),
         );
         let listener = TcpListener::bind(("127.0.0.1", 0))

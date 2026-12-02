@@ -30,7 +30,7 @@ relay-broker = { path = "../relay-broker" }
 # auditable — it simply has no orchestration engines registered. Switch the
 # `path` for a `git` source once the private repo has a remote.
 sealwire-private = { path = "../sealwire-private", optional = true }
-relay-http = { path = "../relay-http" }
+relay-http = { path = "../relay-http", features = ["client"] }
 relay-util = { path = "../relay-util" }
 rusqlite.workspace = true
 serde.workspace = true
