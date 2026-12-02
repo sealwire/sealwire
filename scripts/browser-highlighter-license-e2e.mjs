@@ -13,7 +13,7 @@ const output = await mkdtemp(path.join(os.tmpdir(), "sealwire-highlighting-"));
 let server;
 let browser;
 try {
-  await build({
+  const result = await build({
     configFile: path.join(root, "vite.config.js"),
     root: fixture,
     base: "/",
@@ -21,6 +21,12 @@ try {
     logLevel: "error",
     build: { outDir: output, emptyOutDir: true, rollupOptions: { input: path.join(fixture, "index.html") } },
   });
+  const bundled = [result].flat().flatMap((entry) => entry.output).filter((file) => file.type === "chunk")
+    .flatMap((chunk) => chunk.moduleIds ?? Object.keys(chunk.modules ?? {}));
+  // Neither Shiki's theme set nor Pierre's own highlighting engine (diffs >= 1.6) has
+  // been license-checked; only the vetted grammars and the two Pierre themes may ship.
+  const unvetted = bundled.filter((id) => /\/@shikijs\/themes\/|\/@pierre\/highlights\//.test(id.replaceAll("\\", "/")));
+  assert.deepEqual(unvetted, [], "unvetted highlighting assets reached the bundle");
   const notices = parseNotices(await readFile(path.join(output, "THIRD_PARTY_NOTICES.txt"), "utf8"));
   const grammarNotices = notices.filter((entry) => entry.id.startsWith("grammar "));
   assert.equal(grammarNotices.length, 38);
