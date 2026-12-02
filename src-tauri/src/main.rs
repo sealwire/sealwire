@@ -868,8 +868,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .tooltip("Sealwire")
-        .icon(tauri::include_image!("icons/tray.png"))
-        .icon_as_template(true)
+        .icon_templated(tauri::include_image!("icons/tray.png"))
         .on_menu_event(|app, event| on_tray_menu(app, event.id().as_ref()))
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Enter { .. } = event {

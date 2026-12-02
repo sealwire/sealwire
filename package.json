@@ -187,7 +187,7 @@
     "@anthropic-ai/claude-agent-sdk": "0.3.334",
     "@anthropic-ai/sdk": "^1.16.0",
     "@modelcontextprotocol/sdk": "^1.31.0",
-    "@tauri-apps/api": "^2.12.1",
+    "@tauri-apps/api": "^2.13.0",
     "diff": "^9.0.0",
     "zod": "^4.6.5"
   },
@@ -215,7 +215,7 @@
     "@pierre/diffs": "1.5.2",
     "@tanstack/query-core": "^5.104.0",
     "@tanstack/virtual-core": "3.14.0",
-    "@tauri-apps/cli": "^2.12.1",
+    "@tauri-apps/cli": "^2.13.0",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/addon-webgl": "^0.19.0",
     "@xterm/xterm": "^6.0.0",
