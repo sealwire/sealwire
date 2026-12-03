@@ -14,6 +14,8 @@ import { branchMenuModel } from "./branch-menu-model.js";
 import { groupChanges } from "./changes-model.js";
 import { CHEVRON_DOWN_SVG, CHEVRON_RIGHT_SVG } from "../../svg.js";
 import { PinGlyph } from "../../shared/session-tab-strip.js";
+import { providerLabel } from "../../shared/provider-labels.js";
+import { providerMark } from "../../shared/provider-mark.js";
 import { docKey } from "./editor-store.js";
 import { baseName, dirName, svg, useStore } from "./editor-ui.js";
 import { HistoryPanel, HistoryTab, HistoryView } from "./history-view.js";
@@ -493,6 +495,13 @@ function Checkbox({ checked, mixed = false, label, onChange }) {
   });
 }
 
+/** "Codex · Fix reconnect": the session's whole name with its agent, for hover. */
+function sessionFullName(session) {
+  const agent = providerLabel(session.provider);
+  const title = session.title || t("Session");
+  return agent ? `${agent} · ${title}` : title;
+}
+
 function ChangesPanel({ store, activePath, host }) {
   const root = useStore(store, (state) => state.root);
   const changes = useStore(store, (state) => state.changes);
@@ -573,18 +582,19 @@ function ChangesPanel({ store, activePath, host }) {
             label: title,
             onChange: (on) => toggle(paths, on),
           }),
+          group.id ? providerMark(group.provider, "provider-mark") : null,
           group.id && host?.openThread
             ? h(
                 "button",
                 {
                   type: "button",
                   className: "editor-change-group-title is-link",
-                  title: t("Go to {session}", { session: title }),
+                  title: sessionFullName(group),
                   onClick: () => host.openThread(group.id),
                 },
                 title
               )
-            : h("span", { className: "editor-change-group-title", title }, title),
+            : h("span", { className: "editor-change-group-title", title: group.id ? sessionFullName(group) : title }, title),
           h("span", { className: "editor-change-group-count" }, String(paths.length))
         ),
         ...group.entries.map((entry) =>
@@ -1340,6 +1350,24 @@ export function CloseConfirm({ paths, onCancel, onDiscard, onSave }) {
   );
 }
 
+/** "Last changed by [mark] Codex · session": the session is cut short; hover shows it whole. */
+function ChangedBy({ session, onOpen }) {
+  const agent = providerLabel(session.provider);
+  const title = session.title || t("Session");
+  const name = h("span", null, title);
+  return h(
+    "span",
+    { className: "editor-path-by", title: sessionFullName(session) },
+    h("span", { className: "editor-path-by-label" }, t("Last changed by")),
+    providerMark(session.provider, "provider-mark"),
+    agent ? h("span", { className: "editor-path-by-agent" }, agent) : null,
+    agent ? h("span", { className: "editor-path-by-sep", "aria-hidden": "true" }, "·") : null,
+    onOpen
+      ? h("button", { type: "button", className: "editor-path-by-session", onClick: onOpen }, name)
+      : h("span", { className: "editor-path-by-session" }, name)
+  );
+}
+
 function Breadcrumb({ path, changedBy = null, onChangedBy = null, mode = null, onMode = null }) {
   if (!path) {
     return null;
@@ -1360,15 +1388,7 @@ function Breadcrumb({ path, changedBy = null, onChangedBy = null, mode = null, o
         )
       )
     ),
-    changedBy && onChangedBy
-      ? h(
-          "button",
-          { type: "button", className: "editor-path-by", title: t("Go to {session}", { session: changedBy }), onClick: onChangedBy },
-          t("Changed by {session}", { session: changedBy })
-        )
-      : changedBy
-        ? h("span", { className: "editor-path-by", title: changedBy }, t("Changed by {session}", { session: changedBy }))
-        : null,
+    changedBy ? h(ChangedBy, { session: changedBy, onOpen: onChangedBy }) : null,
     mode && onMode ? h(ViewModeSwitch, { mode, onChange: onMode }) : null
   );
 }
@@ -1409,8 +1429,9 @@ function EditorScreenImpl({ host }) {
   const mode = activeKey && viewModes[activeKey] === "diff" ? "diff" : "edit";
   const panelView = useStore(store, (state) => state.panelView);
   const change = active ? changes.entries.find((entry) => entry.path === active) : null;
-  const changedById = change?.session && changes.sessions.some((session) => session.id === change.session) ? change.session : null;
-  const changedBy = changedById ? changes.sessions.find((session) => session.id === changedById)?.title || null : null;
+  const changedSession = change?.session ? changes.sessions.find((session) => session.id === change.session) || null : null;
+  const changedById = changedSession?.id || null;
+  const changedBy = changedSession ? changedSession.title || t("Session") : null;
   // The last commit's text serves the diff and the change marks beside the lines alike.
   useEffect(() => {
     if (activeKey && doc && !doc.loading && !doc.binary && !doc.tooLarge && !doc.base) {
@@ -1594,7 +1615,7 @@ function EditorScreenImpl({ host }) {
       active && !rootError && !showingHistory
         ? h(Breadcrumb, {
             path: active,
-            changedBy,
+            changedBy: changedSession,
             onChangedBy: changedById && host.openThread ? () => host.openThread(changedById) : null,
             mode: doc && !doc.loading && !doc.binary && !doc.tooLarge && !doc.error && !doc.deleted ? mode : null,
             onMode: (next) => store.setViewMode(activeKey, next),

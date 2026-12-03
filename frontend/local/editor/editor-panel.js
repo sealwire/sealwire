@@ -338,11 +338,11 @@ export function LocalRightPanel({ host, ...tabProps }) {
     return () => clearInterval(timer);
   }, [showing, root]);
 
-  const files = root && paths.length
-    ? {
+  // Always given, so Changes / Agents keep the look of tabs whether or not a file is open.
+  const files = {
         showing,
         onLeaveFile: () => host.showFile(false),
-        strip: h(TabStrip, {
+        strip: root && paths.length ? h(TabStrip, {
           store,
           root,
           paths,
@@ -351,7 +351,7 @@ export function LocalRightPanel({ host, ...tabProps }) {
           className: "is-panel",
           onFocus: (path) => host.focusFile(path),
           onCloseRequest: (targets) => void host.closeFiles(targets),
-        }),
+        }) : null,
         body: h(
           "div",
           { className: "editor-panel-body" },
@@ -367,8 +367,7 @@ export function LocalRightPanel({ host, ...tabProps }) {
               })
             : null
         ),
-      }
-    : null;
+      };
 
   return h(
     MarkdownFileOpenContext.Provider,

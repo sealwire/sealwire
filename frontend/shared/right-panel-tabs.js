@@ -86,18 +86,42 @@ export function RightPanelTabs({ store, changes, reviewer = {}, panelId = "revie
     h(
       "div",
       { className: files ? "right-panel-tabs-header has-files" : "right-panel-tabs-header" },
-      h(SegmentedControl, {
-        id: `${panelId}-tabs`,
-        value: showingFile ? "" : activeTab,
-        onChange: (value) => {
-          files?.onLeaveFile?.();
-          store.setActiveTab?.(value);
-        },
-        options: [
-          { value: "changes", label: t("Changes") },
-          { value: "reviewer", label: reviewerLabel },
-        ],
-      }),
+      files
+        ? // Beside file tabs these are tabs too, drawn the same way; they stay put while files scroll.
+          h(
+            "div",
+            { id: `${panelId}-tabs`, className: "right-panel-fixed-tabs", role: "tablist" },
+            ...[
+              ["changes", t("Changes")],
+              ["reviewer", reviewerLabel],
+            ].map(([value, label]) => {
+              const selected = !showingFile && activeTab === value;
+              return h(
+                "button",
+                {
+                  key: value,
+                  type: "button",
+                  role: "tab",
+                  "aria-selected": selected ? "true" : "false",
+                  className: selected ? "editor-tab right-panel-fixed-tab is-active" : "editor-tab right-panel-fixed-tab",
+                  onClick: () => {
+                    files.onLeaveFile?.();
+                    store.setActiveTab?.(value);
+                  },
+                },
+                h("span", { className: "editor-tab-label" }, label)
+              );
+            })
+          )
+        : h(SegmentedControl, {
+            id: `${panelId}-tabs`,
+            value: activeTab,
+            onChange: (value) => store.setActiveTab?.(value),
+            options: [
+              { value: "changes", label: t("Changes") },
+              { value: "reviewer", label: reviewerLabel },
+            ],
+          }),
       files ? files.strip : null
     ),
     showingFile

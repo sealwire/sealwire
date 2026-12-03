@@ -468,12 +468,19 @@ test("the session that changed a file is a way back to it", async () => {
   const { container, unmount } = await mountScreen({ store, isVisible: () => true, ensureLoaded() {}, openThread: (id) => opened.push(id) });
   try {
     const by = container.querySelector(".editor-path-by");
-    assert.equal(by.tagName, "BUTTON");
-    await act(async () => by.click());
+    assert.equal(by.querySelector(".editor-path-by-label")?.textContent, "Last changed by");
+    assert.ok(by.querySelector('.provider-mark[data-provider="codex"]'), "the agent's mark");
+    assert.equal(by.querySelector(".editor-path-by-agent")?.textContent, "Codex");
+    assert.equal(by.getAttribute("title"), "Codex · Fix reconnect", "the whole name on hover");
+    const session = by.querySelector("button.editor-path-by-session");
+    assert.equal(session?.textContent, "Fix reconnect");
+    await act(async () => session.click());
     await act(async () => store.setPanelView("changes"));
     await settle();
+    assert.ok(container.querySelector('.editor-change-group-head .provider-mark[data-provider="codex"]'), "the group carries its agent's mark");
     const title = container.querySelector(".editor-change-group-title");
     assert.equal(title.tagName, "BUTTON");
+    assert.equal(title.getAttribute("title"), "Codex · Fix reconnect");
     await act(async () => title.click());
     assert.deepEqual(opened, ["t1", "t1"]);
   } finally {

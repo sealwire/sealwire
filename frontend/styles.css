@@ -12763,17 +12763,6 @@ button.usage-session-row:focus-visible .usage-session-go {
   padding: 8px 0 0 12px;
   align-items: stretch;
 }
-.right-panel-tabs-header.has-files .settings-segmented {
-  width: auto;
-  flex: none;
-  align-self: center;
-  margin-bottom: 8px;
-}
-.right-panel-tabs-header.has-files .settings-segmented-option {
-  flex: none;
-  padding-left: 12px;
-  padding-right: 12px;
-}
 .editor-tabbar.is-panel {
   flex: 1 1 auto;
   min-width: 0;
@@ -13166,14 +13155,53 @@ button.usage-session-row:focus-visible .usage-session-go {
   white-space: nowrap;
 }
 .editor-path-by {
-  flex: none;
-  max-width: 260px;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 420px;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-sans);
   font-size: var(--text-xs);
   color: var(--text-3);
+}
+.editor-path-by-label,
+.editor-path-by-agent,
+.editor-path-by-sep,
+.editor-path-by .provider-mark {
+  flex: none;
+}
+.editor-path-by-agent {
+  color: var(--text-2);
+}
+/* The session's name gives way first; a button would centre it and clip both ends, so
+   the text sits in its own span. */
+.editor-path-by-session {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+}
+button.editor-path-by-session {
+  color: var(--accent);
+  cursor: pointer;
+}
+button.editor-path-by-session:hover {
+  text-decoration: underline;
+}
+.editor-path-by-session > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Editor · History */
@@ -13441,16 +13469,28 @@ button.usage-session-row:focus-visible .usage-session-go {
 .right-rail .right-panel-tabs-header.has-files {
   padding-right: 48px;
 }
-/* Changes / Agents read as tabs beside the file tabs, not a separate pill. */
-.right-panel-tabs-header.has-files .settings-segmented {
-  background: none;
-  border-color: transparent;
-  box-shadow: none;
-  padding: 0;
+/* Changes / Agents are tabs like the file tabs after them, filling the band from its top
+   edge as the Editor's tabs fill theirs; they stay put while the files scroll. */
+.right-rail .right-panel-tabs-header.has-files {
+  padding-top: 0;
+  padding-left: 6px;
 }
-.right-panel-tabs-header.has-files .settings-segmented-option.is-selected {
+.right-panel-fixed-tabs {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+}
+.editor-tab.right-panel-fixed-tab {
+  border: none;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  padding: 0 14px;
+}
+.editor-tab.right-panel-fixed-tab.is-active {
   background: var(--surface-1);
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .right-panel-tabs-header.has-files .editor-tabbar.is-panel {
   border-left: 1px solid var(--border-faint);
@@ -13517,7 +13557,6 @@ button.usage-session-row:focus-visible .usage-session-go {
 }
 
 /* The session behind a file or a group is a way back to it. */
-button.editor-path-by,
 button.editor-change-group-title {
   padding: 0;
   border: none;
@@ -13526,17 +13565,11 @@ button.editor-change-group-title {
   text-align: left;
   cursor: pointer;
 }
-button.editor-path-by {
-  font-family: var(--font-sans);
-  font-size: var(--text-xs);
-  color: var(--accent);
-}
 button.editor-change-group-title {
   display: block;
   color: var(--text-2);
   font-weight: var(--weight-medium);
 }
-button.editor-path-by:hover,
 button.editor-change-group-title:hover {
   color: var(--accent);
   text-decoration: underline;
@@ -13764,6 +13797,10 @@ button.editor-change-group-title:hover {
 /* The commit details scroll as one column; a cut-short message must not shrink to nothing
    when the file list below is long. */
 .editor-history-info > * {
+  flex: none;
+}
+
+.editor-change-group-head .provider-mark {
   flex: none;
 }
 

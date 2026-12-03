@@ -341,6 +341,12 @@ try {
       body: JSON.stringify({ device_id: "editor-ux-e2e", ...body }),
     }).then((response) => response.json());
   assert.ok((await post("/api/workspace/trust", { cwd: REPO, trusted: true })).ok);
+  // An untitled session is named by its first message, which is long.
+  assert.ok(
+    (await post(`/api/threads/${THREAD_ID}/rename`, {
+      name: "我在想一个问题比如我们用 sealwire 添加对 terminal 支持，我们有办法对 terminal 启动的 claude 或者 codex 会话做出同样的事情吗",
+    })).ok
+  );
 
   browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "en-US" });
@@ -357,7 +363,7 @@ try {
     await delay(1200);
     const header = await rect(".right-rail .right-panel-tabs-header");
     const tab = await rect('.right-rail .editor-tab[data-path="src/big.rs"]');
-    const segmented = await rect(".right-rail .right-panel-tabs-header .settings-segmented");
+    const segmented = await rect("#review-panel-rail-tabs");
     assert.ok(header.height >= 40, `tab row is ${header.height}px tall`);
     assert.ok(tab.height >= 24, `file tab is ${tab.height}px tall`);
     assert.ok(segmented.top >= 0, `Changes / Agents starts at y=${segmented.top}`);
@@ -374,6 +380,42 @@ try {
     const active = await rect(".right-rail .editor-tab.is-active");
     assert.ok(strip.right <= toggle.left + 1, `tab strip ends at x=${strip.right}, toggle starts at x=${toggle.left}`);
     assert.ok(active.right <= toggle.left + 1, `active tab ends at x=${active.right}, toggle starts at x=${toggle.left}`);
+  });
+
+  await check("R1", "the right panel's Changes and Agents tabs look like its file tabs", async () => {
+    const look = (selector) =>
+      page.evaluate((sel) => {
+        const node = document.querySelector(sel);
+        const style = getComputedStyle(node);
+        const box = node.getBoundingClientRect();
+        return {
+          top: Math.round(box.top),
+          height: Math.round(box.height),
+          radius: style.borderTopLeftRadius,
+          shadow: style.boxShadow,
+          background: style.backgroundColor,
+          color: style.color,
+          fontSize: style.fontSize,
+        };
+      }, selector);
+    const file = await look(".right-rail .editor-tab.is-active");
+    await page.locator("#review-panel-rail-tabs button", { hasText: "Changes" }).click();
+    await delay(300);
+    const changes = await look('#review-panel-rail-tabs button[aria-checked="true"], #review-panel-rail-tabs button[aria-selected="true"]');
+    const fileIdle = await look(".right-rail .editor-tabs .editor-tab");
+    const agentsIdle = await look('#review-panel-rail-tabs button:not([aria-checked="true"]):not([aria-selected="true"])');
+    const toggle = await rect(".right-rail .rail-top-toggle");
+    await page.locator(".markdown-file-link", { hasText: "readme" }).click();
+    await delay(300);
+    for (const key of ["top", "height", "radius", "shadow", "background", "color"]) {
+      assert.equal(changes[key], file[key], `the selected Changes tab's ${key} is ${changes[key]}, a file tab's is ${file[key]}`);
+    }
+    for (const key of ["top", "height", "radius", "background", "color"]) {
+      assert.equal(agentsIdle[key], fileIdle[key], `an idle Agents tab's ${key} is ${agentsIdle[key]}, an idle file tab's is ${fileIdle[key]}`);
+    }
+    const centre = changes.top + changes.height / 2;
+    const toggleCentre = toggle.top + toggle.height / 2;
+    assert.ok(Math.abs(centre - toggleCentre) <= 1.5, `tabs centred at y=${centre}, the panel toggle at y=${toggleCentre}`);
   });
 
   await check("S11", "back from the Editor, the right panel is as it was left", async () => {
@@ -398,6 +440,39 @@ try {
     await openTreeFile("src/broker/lifecycle.rs");
     const font = await page.evaluate(() => getComputedStyle(document.querySelector(".editor-main .editor-mode-option")).fontFamily);
     assert.ok(!/mono/i.test(font), `Diff / Edit font is ${font}`);
+  });
+
+  await check("S24", "a file's last change names the agent and the session; the session is cut at the end, whole on hover", async () => {
+    const by = page.locator(".editor-main .editor-path-by");
+    await by.waitFor();
+    const layout = await by.evaluate((node) => {
+      const box = (el) => el?.getBoundingClientRect();
+      const label = node.querySelector(".editor-path-by-label");
+      const agent = node.querySelector(".editor-path-by-agent");
+      const session = node.querySelector(".editor-path-by-session");
+      const inner = session?.querySelector("span") || session;
+      const text = [...(inner?.childNodes || [])].find((child) => child.nodeType === Node.TEXT_NODE);
+      const range = document.createRange();
+      range.setStart(text, 0);
+      range.setEnd(text, 1);
+      return {
+        title: node.getAttribute("title"),
+        label: label?.textContent,
+        labelClipped: label ? label.scrollWidth > label.clientWidth + 1 : true,
+        agent: agent?.textContent,
+        agentClipped: agent ? agent.scrollWidth > agent.clientWidth + 1 : true,
+        firstLeft: range.getBoundingClientRect().left,
+        sessionLeft: box(session).left,
+        width: box(node).width,
+      };
+    });
+    assert.equal(layout.label, "Last changed by");
+    assert.equal(layout.labelClipped, false, "the label is cut");
+    assert.equal(layout.agent, "Fake");
+    assert.equal(layout.agentClipped, false, "the agent's name is cut");
+    assert.ok(layout.firstLeft >= layout.sessionLeft - 0.5, `the session name starts at x=${layout.firstLeft}, its box at x=${layout.sessionLeft}`);
+    assert.ok(layout.width <= 420, `the whole line is ${layout.width}px wide`);
+    assert.match(layout.title, /^Fake · 我在想一个问题.*同样的事情吗$/);
   });
 
   await check("S13", "the diff marks changed lines with + and − and no word underlines", async () => {
@@ -555,7 +630,7 @@ try {
   await check("S20", "the session's panel shows the branch the Editor switched to", async () => {
     await page.locator(".editor-back").click();
     await page.locator('.chat-shell[data-view="conversation"]').waitFor();
-    await page.locator(".right-rail .settings-segmented-option").first().click();
+    await page.locator("#review-panel-rail-tabs button").first().click();
     await waitUntil(
       async () => (await page.locator(".right-rail .right-rail-body, .right-rail").first().textContent()).includes("older"),
       { timeout: 6000, label: "branch older in the session panel" }

@@ -385,7 +385,7 @@ export default {
   "Committing…": "正在提交…",
   "Commit 1 file": "提交 1 个文件",
   "Commit {count} files": "提交 {count} 个文件",
-  "Changed by {session}": "由 {session} 修改",
+  "Last changed by": "最后改动来自",
 
   // Editor History
   "History": "历史",
@@ -450,7 +450,6 @@ export default {
   "Deleted. This is how it was in the last commit.": "已删除。下面是它在上次提交里的样子。",
   "No changes since the last commit.": "和上次提交相比没有改动。",
   "editor-view\u0004Diff": "对比",
-  "Go to {session}": "去 {session}",
   "Nothing was committed: {paths} could not be saved.": "没有提交：{paths} 保存不了。",
   "Nothing was committed: a hook or git refused it.": "没有提交：被 hook 或 git 拒绝了。",
   "Show in History": "在历史里看",
