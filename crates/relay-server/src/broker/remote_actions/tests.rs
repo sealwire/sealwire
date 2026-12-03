@@ -889,6 +889,7 @@ fn make_threads() -> ThreadsResponse {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             })
             .collect(),
         unavailable_providers: Vec::new(),
@@ -2263,6 +2264,34 @@ fn set_thread_flag_round_trips_the_payload_the_remote_surface_sends() {
     // Flagging a session must not fight the active controller for the relay-wide
     // lease, and must work while that session is mid-turn.
     assert!(requires_signed_attempt(RemoteActionKind::SetThreadFlag));
+}
+
+/// The exact payload `remote/project-actions.js` sends to switch a session's view.
+#[test]
+fn set_thread_presentation_round_trips_the_payload_the_remote_surface_sends() {
+    let request: RemoteActionRequest = serde_json::from_value(serde_json::json!({
+        "type": "set_thread_presentation",
+        "thread_id": "thread-1",
+        "input": { "terminal": true }
+    }))
+    .expect("set_thread_presentation should parse");
+    assert_eq!(request.kind(), RemoteActionKind::SetThreadPresentation);
+    assert_eq!(
+        RemoteActionKind::SetThreadPresentation.as_str(),
+        "set_thread_presentation"
+    );
+    match request.bind_device("device-9".to_string(), "surface-test", test_origin()) {
+        RemoteActionRequest::SetThreadPresentation { thread_id, input } => {
+            assert_eq!(thread_id, "thread-1");
+            assert!(input.terminal);
+            assert_eq!(input.device_id.as_deref(), Some("device-9"));
+        }
+        other => panic!("unexpected bound request: {other:?}"),
+    }
+    assert!(matches!(
+        remote_action_result_kind(RemoteActionKind::SetThreadPresentation),
+        RemoteActionResultKind::RemoteActionAck
+    ));
 }
 
 /// The broker's `list_threads` action must carry `q` into the search, not drop it.

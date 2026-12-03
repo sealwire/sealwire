@@ -216,6 +216,9 @@ pub(super) struct PersistedRelayState {
     /// `PERSISTED_STATE_VERSION` bump needed, per the note on `thread_custom_name`.
     #[serde(default)]
     pub(super) thread_flagged: std::collections::HashSet<String>,
+    /// Sessions shown in their native terminal. Absent = conversation view.
+    #[serde(default)]
+    pub(super) thread_terminal: std::collections::HashSet<String>,
     /// Persisted Projects cache key. Restored nonzero so a fresh client (which starts
     /// at 0) sees a mismatch and fetches the persisted projects across a restart —
     /// otherwise revision 0 would match and leave existing projects invisible until
@@ -424,6 +427,12 @@ impl PersistedRelayState {
                 .collect(),
             thread_flagged: relay
                 .thread_flagged
+                .iter()
+                .filter(|thread_id| relay.session_is_materialized(thread_id))
+                .cloned()
+                .collect(),
+            thread_terminal: relay
+                .thread_terminal
                 .iter()
                 .filter(|thread_id| relay.session_is_materialized(thread_id))
                 .cloned()

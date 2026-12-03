@@ -282,6 +282,26 @@ fn schema_eighteen_adds_apns_tokens_without_losing_existing_rows() {
     assert_eq!(kept, "kept");
 }
 
+#[test]
+fn schema_nineteen_adds_the_session_view_table_to_an_existing_database() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("sealwire.db");
+    drop(UsageStore::open(&path));
+    Connection::open(&path)
+        .unwrap()
+        .execute_batch("DROP TABLE session_terminal; PRAGMA user_version = 18;")
+        .unwrap();
+    let count = UsageStore::open(&path)
+        .with_connection(|conn| {
+            conn.query_row("SELECT COUNT(*) FROM session_terminal", [], |row| {
+                row.get::<_, i64>(0)
+            })
+            .map_err(|e| e.to_string())
+        })
+        .expect("a reopened database must have the session view table");
+    assert_eq!(count, 0);
+}
+
 /// The constant and the migration chain must agree.
 ///
 /// `migrate` refuses any file whose `user_version` is above

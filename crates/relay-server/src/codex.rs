@@ -1434,6 +1434,7 @@ fn parse_thread_summary(thread: &Value) -> Result<ThreadSummaryView, String> {
         forked_from: None,
         renamed: false,
         flagged: false,
+        terminal: false,
     })
 }
 

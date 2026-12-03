@@ -72,6 +72,16 @@ export async function setThreadFlag(apiFetch, threadId, flagged) {
   return unwrap(response);
 }
 
+/** Save whether a session shows its native terminal, for every device. */
+export async function setThreadPresentation(apiFetch, threadId, terminal) {
+  const response = await apiFetch(`/api/threads/${encodeURIComponent(threadId)}/presentation`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ terminal: Boolean(terminal) }),
+  });
+  return unwrap(response);
+}
+
 /** GET the dedicated Projects payload ({ projects_revision, projects, thread_project_id }). */
 export async function fetchProjectsPayload(apiFetch) {
   const response = await apiFetch("/api/projects", { method: "GET" });

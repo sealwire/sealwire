@@ -1386,6 +1386,7 @@ pub(crate) mod path_scope_tests {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             }];
             relay.active_thread_id = Some("thread-trust-stamp".to_string());
         }
@@ -1501,6 +1502,7 @@ pub(crate) mod path_scope_tests {
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 }];
                 relay.active_thread_id = Some(thread_id.clone());
             }
@@ -3724,6 +3726,7 @@ is also what keeps the refusal from confirming it exists: {error}"
                         forked_from: None,
                         renamed: false,
                         flagged: false,
+                        terminal: false,
                     },
                     status: "idle".to_string(),
                     active_flags: Vec::new(),
@@ -4600,6 +4603,7 @@ is also what keeps the refusal from confirming it exists: {error}"
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         };
         {
             let mut relay = app.relay.write().await;
@@ -4944,6 +4948,95 @@ tree; got {}",
     /// the next refresh. The custom name must win over a NON-EMPTY provider name, every
     /// time, for as long as the override exists.
     #[tokio::test]
+    async fn a_sessions_view_reaches_every_list_and_outlives_a_provider_refresh() {
+        let project = TempDir::new().expect("project tempdir");
+        let cwd = project.path().to_string_lossy().to_string();
+        let (app, _p, _o) = build_app(&cwd).await;
+        pair_device(&app, "device-1", Vec::new()).await;
+        app.start_session(StartSessionInput {
+            device_id: Some("device-1".to_string()),
+            cwd: Some(cwd.clone()),
+            model: None,
+            effort: None,
+            approval_policy: None,
+            sandbox: None,
+            provider: Some("fake".to_string()),
+            initial_prompt: None,
+            project_id: None,
+        })
+        .await
+        .expect("start_session");
+        let listed = app.list_threads(50, None).await.expect("list");
+        let thread_id = listed.threads[0].id.clone();
+        assert!(
+            !listed.threads[0].terminal,
+            "a session starts in the conversation"
+        );
+        let revision = app.relay.read().await.threads_revision;
+
+        let receipt = app
+            .set_thread_presentation(
+                &thread_id,
+                SetThreadPresentationInput {
+                    terminal: true,
+                    device_id: Some("device-1".to_string()),
+                },
+            )
+            .await
+            .expect("switch to terminal");
+        assert!(receipt.terminal);
+        assert!(
+            app.relay.read().await.threads_revision > revision,
+            "other devices learn of the switch from the list revision"
+        );
+        for round in 0..2 {
+            let listed = app.list_threads(50, None).await.expect("list");
+            let row = listed
+                .threads
+                .iter()
+                .find(|t| t.id == thread_id)
+                .expect("listed");
+            assert!(
+                row.terminal,
+                "round {round}: a provider refresh dropped the view"
+            );
+        }
+
+        app.set_thread_presentation(
+            &thread_id,
+            SetThreadPresentationInput {
+                terminal: false,
+                device_id: None,
+            },
+        )
+        .await
+        .expect("switch back");
+        let listed = app.list_threads(50, None).await.expect("list");
+        assert!(
+            !listed
+                .threads
+                .iter()
+                .find(|t| t.id == thread_id)
+                .unwrap()
+                .terminal
+        );
+
+        let missing = app
+            .set_thread_presentation(
+                "no-such-session",
+                SetThreadPresentationInput {
+                    terminal: true,
+                    device_id: None,
+                },
+            )
+            .await;
+        assert!(
+            missing.is_err(),
+            "an unknown session must not get a saved view"
+        );
+    }
+
+    #[tokio::test]
     async fn rename_thread_beats_the_provider_title_on_every_refresh() {
         let project = TempDir::new().expect("project tempdir");
         let cwd = project.path().to_string_lossy().to_string();
@@ -5024,6 +5117,7 @@ tree; got {}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             });
             let cached = relay
                 .threads
@@ -5403,6 +5497,7 @@ tree; got {}",
                         forked_from: None,
                         renamed: false,
                         flagged: false,
+                        terminal: false,
                     },
                     "/tmp/rename-reviewer",
                     "fake-model",
@@ -6247,6 +6342,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 &cwd,
                 DEFAULT_MODEL,
@@ -6576,6 +6672,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 &cwd,
                 DEFAULT_MODEL,
@@ -6665,6 +6762,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 &cwd,
                 DEFAULT_MODEL,
@@ -6767,6 +6865,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 &cwd,
                 DEFAULT_MODEL,
@@ -7005,6 +7104,7 @@ tree; got {}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             }
         }
     }
@@ -8551,6 +8651,7 @@ tree; got {}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             }];
             // The runtime carries the live cwd too, so the send reads it from here rather
             // than from `thread/read`. The fake app-server answers every read with a
@@ -11578,6 +11679,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 "/tmp/project",
                 DEFAULT_MODEL,
@@ -11678,6 +11780,7 @@ tree; got {}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             }
         }
     }
@@ -11918,6 +12021,7 @@ tree; got {}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             }
         }
     }
@@ -15507,6 +15611,7 @@ tree; got {}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             self.threads.lock().await.insert(id, thread.clone());
             Ok(crate::provider::StartThreadResult {
@@ -15748,6 +15853,7 @@ tree; got {}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             if is_oldest {
                 summary.name = Some(oldest_name.to_string());
@@ -16163,6 +16269,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
             );
             // A titled neighbour, so "found it" cannot be satisfied by returning
@@ -16183,6 +16290,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
             );
         }
@@ -16478,6 +16586,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
             );
         }
@@ -16536,6 +16645,7 @@ tree; got {}",
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
             );
         }
@@ -17380,6 +17490,7 @@ mod review_tests {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             }
         }
 
@@ -18386,6 +18497,7 @@ mod review_tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         }
     }
 
@@ -19539,6 +19651,7 @@ resurrected into a turn that never completes: {:?}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             relay.register_background_thread(thread, cwd, "model", "never", "read-only", "low");
             relay.register_reviewer_thread(reviewer_id.to_string(), "parent-1".to_string());
@@ -19585,6 +19698,7 @@ resurrected into a turn that never completes: {:?}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             relay.register_background_thread(thread, cwd, "model", "never", "read-only", "low");
             relay.register_reviewer_thread(reviewer_id.to_string(), "parent-1".to_string());
@@ -19709,6 +19823,7 @@ resurrected into a turn that never completes: {:?}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             for (parent, reviewer, cwd, job_id) in [
                 ("parent-in", "rev-in", in_cwd, "job-in"),
@@ -19824,6 +19939,7 @@ resurrected into a turn that never completes: {:?}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             for (parent, reviewer, cwd, job_id) in [
                 ("parent-in", "rev-in", in_cwd, "job-in"),
@@ -19925,6 +20041,7 @@ resurrected into a turn that never completes: {:?}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             relay.register_background_thread(thread, cwd, "model", "never", "read-only", "low");
             // Drop the routing-cache row while the live runtime survives (and the
@@ -19968,6 +20085,7 @@ resurrected into a turn that never completes: {:?}",
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             relay.register_background_thread(
                 thread.clone(),
@@ -22477,6 +22595,7 @@ one that was dirty going in"
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 &workspace,
                 "gpt-5.5",
@@ -26580,6 +26699,7 @@ the provider, not forwarded ({turn_models:?})"
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 cwd,
                 "claude-model",
@@ -26609,6 +26729,7 @@ the provider, not forwarded ({turn_models:?})"
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 cwd,
                 "claude-model",
@@ -28825,6 +28946,7 @@ turn) must allow a review: {error:?}"
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             });
             relay.bg_set_active_turn("bg-thread", Some("bg-turn".to_string()), unix_now());
         }
@@ -28874,6 +28996,7 @@ turn) must allow a review: {error:?}"
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             });
             relay.bg_set_active_turn("bg-thread", Some("bg-turn".to_string()), unix_now());
         }
@@ -29444,6 +29567,7 @@ mod late_catalog_tests {
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
             );
             Self {
@@ -29528,6 +29652,7 @@ mod late_catalog_tests {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             self.threads
                 .lock()

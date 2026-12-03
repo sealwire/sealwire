@@ -522,6 +522,9 @@ pub struct RelayState {
     /// because it survives past the moment it was set — an idle flagged session
     /// would otherwise be invisible to the bell forever.
     pub(super) thread_flagged: HashSet<String>,
+    /// Sessions the user switched to their native terminal view, kept so the choice
+    /// survives a reload, another device and a restart.
+    pub(super) thread_terminal: HashSet<String>,
     /// Monotonic cache key for the thread LIST channel; bumped only when a rename
     /// changes a session's title. Rides the snapshot (tiny); the list itself is fetched
     /// separately. In-memory only — a restart resets it to 0, so clients simply refetch
@@ -818,6 +821,7 @@ impl RelayState {
             thread_project_id: HashMap::new(),
             thread_custom_name: HashMap::new(),
             thread_flagged: HashSet::new(),
+            thread_terminal: HashSet::new(),
             threads_revision: 0,
             thread_workspaces_revision: 0,
             projects_revision: 0,
@@ -1762,6 +1766,24 @@ impl RelayState {
         changed
     }
 
+    /// Record whether a session shows its native terminal. Returns whether it changed.
+    pub(super) fn set_thread_terminal(&mut self, thread_id: &str, terminal: bool) -> bool {
+        let changed = if terminal {
+            self.thread_terminal.insert(thread_id.to_string())
+        } else {
+            self.thread_terminal.remove(thread_id)
+        };
+        if changed {
+            self.refresh_thread_flag(thread_id);
+            self.threads_revision = self.threads_revision.wrapping_add(1);
+        }
+        changed
+    }
+
+    pub(crate) fn thread_terminal(&self, thread_id: &str) -> bool {
+        self.thread_terminal.contains(thread_id)
+    }
+
     /// Whether a session currently carries the follow-up flag.
     pub(crate) fn thread_flagged(&self, thread_id: &str) -> bool {
         self.thread_flagged.contains(thread_id)
@@ -1818,6 +1840,7 @@ impl RelayState {
     /// `ThreadSummaryView` row is (re)built, so a rebuilt row never drops the flag.
     pub(crate) fn apply_thread_flag(&self, thread: &mut ThreadSummaryView) {
         thread.flagged = self.thread_flagged.contains(&thread.id);
+        thread.terminal = self.thread_terminal.contains(&thread.id);
     }
 
     /// Remember how to route a thread a search surfaced from beyond the normal page.
@@ -1893,8 +1916,10 @@ impl RelayState {
     /// provider event.
     fn refresh_thread_flag(&mut self, thread_id: &str) {
         let flagged = self.thread_flagged.contains(thread_id);
+        let terminal = self.thread_terminal.contains(thread_id);
         let overlay = |thread: &mut ThreadSummaryView| {
             thread.flagged = flagged;
+            thread.terminal = terminal;
         };
         for thread in self.threads.iter_mut().filter(|row| row.id == thread_id) {
             overlay(thread);
@@ -5393,6 +5418,7 @@ so {} never got it — hand over again when you are ready.",
         self.thread_project_id = persisted.thread_project_id.clone();
         self.thread_custom_name = persisted.thread_custom_name.clone();
         self.thread_flagged = persisted.thread_flagged.clone();
+        self.thread_terminal = persisted.thread_terminal.clone();
         self.projects_revision = persisted.projects_revision;
         // Normalize: a state file written before `projects_revision` existed restores
         // it as 0 while carrying projects; a fresh client (also 0) would then never
@@ -5886,6 +5912,7 @@ so {} never got it — hand over again when you are ready.",
         // a flag left behind here could never be reached again — it would just wait to
         // be inherited by a reused id.
         self.thread_flagged.remove(thread_id);
+        self.thread_terminal.remove(thread_id);
         // Same reasoning again for the thread's working tree: another persisted
         // per-thread map, whose entry could otherwise never be reached again and would
         // wait to be inherited by a reused id — pointing a future review at a tree that
@@ -7096,6 +7123,7 @@ so {} never got it — hand over again when you are ready.",
         self.thread_project_id = persisted.thread_project_id.clone();
         self.thread_custom_name = persisted.thread_custom_name.clone();
         self.thread_flagged = persisted.thread_flagged.clone();
+        self.thread_terminal = persisted.thread_terminal.clone();
         self.projects_revision = persisted.projects_revision;
         // Normalize: a state file written before `projects_revision` existed restores
         // it as 0 while carrying projects; a fresh client (also 0) would then never
@@ -7897,6 +7925,7 @@ mod tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         }
     }
 
@@ -10625,6 +10654,7 @@ mod tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         });
 
         relay.set_thread_custom_name("t1", Some("Auth work".to_string()));
@@ -11097,6 +11127,7 @@ mod tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         }
     }
 

@@ -1365,6 +1365,7 @@ mod disconnect_tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         };
         let mut unresolved_summary = summary.clone();
         unresolved_summary.id = "codex-starting".to_string();

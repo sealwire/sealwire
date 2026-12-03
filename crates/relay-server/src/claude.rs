@@ -1015,6 +1015,7 @@ impl ProviderBridge for ClaudeCodeBridge {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             };
             return Ok(StartThreadResult {
                 provider_thread_id: None,
@@ -1166,6 +1167,7 @@ impl ProviderBridge for ClaudeCodeBridge {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         };
 
         Ok(Some(StartThreadResult {
@@ -1250,6 +1252,7 @@ impl ProviderBridge for ClaudeCodeBridge {
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 status: "idle".to_string(),
                 active_flags: Vec::new(),
@@ -2020,6 +2023,7 @@ async fn apply_worker_event(
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             });
             relay.notify();
         }
@@ -3604,6 +3608,7 @@ mod tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         }
     }
 
@@ -6425,6 +6430,7 @@ for await (const line of rl) {
                     forked_from: None,
                     renamed: false,
                     flagged: false,
+                    terminal: false,
                 },
                 "/tmp/codex",
                 "gpt-5.5",

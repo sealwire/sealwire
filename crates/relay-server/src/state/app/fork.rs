@@ -1142,6 +1142,7 @@ mod tests {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             },
             status: "idle".to_string(),
             active_flags: Vec::new(),

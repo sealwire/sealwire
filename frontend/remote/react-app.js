@@ -1,4 +1,4 @@
-import { sessionTerminalMode, setComposerCollapsed, setSessionTerminalMode, terminalLaunchSelection, useComposerCollapsed, useSessionTerminalMode } from "../shared/session-presentation.js";
+import { chooseSessionTerminalMode, sessionTerminalMode, setComposerCollapsed, terminalLaunchSelection, useComposerCollapsed, useSessionTerminalMode } from "../shared/session-presentation.js";
 import { ComposerCollapseToggle } from "../shared/composer.js";
 import { transcriptRowKey } from "../shared/transcript-row-key.js";
 import React, {
@@ -266,6 +266,7 @@ import {
   renameRemoteProject,
   renameRemoteThread,
   setRemoteThreadFlag,
+  setRemoteThreadPresentation,
   deleteRemoteProject,
   unassignRemoteThread,
 } from "./project-actions.js";
@@ -1968,7 +1969,8 @@ function RemoteApp() {
   const actionsSheetOpen = Boolean(actionsSheetThreadId);
 
   function openThreadTerminal(threadId, enabled = true) {
-    setSessionTerminalMode(threadId, enabled, presentationScope);
+    chooseSessionTerminalMode(threadId, enabled, { scope: presentationScope, persist: setRemoteThreadPresentation })
+      .catch((error) => renderLog(`Could not save the session view: ${error.message}`));
     return handleResumeThread(threadId, { preview: false });
   }
 

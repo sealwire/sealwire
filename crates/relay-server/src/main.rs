@@ -62,17 +62,17 @@ use protocol::{
     ReadThreadTranscriptInput, RenameThreadInput, RepairWorkspaceInput, RequestReviewInput,
     RequestReviewReceipt, ResolvedWorkspace, ResumeSessionInput, ReviewAcceptReceipt,
     ReviewActionInput, ReviewDeleteReceipt, ReviewsResponse, RevokeDeviceReceipt, SendMessageInput,
-    SessionSnapshot, SessionSnapshotCompactProfile, SetThreadFlagInput, SkillInvocationInput,
-    StartSessionInput, StartTeamInput, StartTeamReceipt, StartWorkflowInput, StartWorkflowReceipt,
-    StopTurnInput, SubmitAskUserAnswerInput, TeamActionInput, TeamActionReceipt, TeamFileResponse,
-    TeamMarkInput, TeamsResponse, ThreadArchiveReceipt, ThreadDeleteReceipt,
-    ThreadEntryDetailResponse, ThreadFlagReceipt, ThreadRenameReceipt, ThreadSettingsView,
-    ThreadSkillsView, ThreadTranscriptResponse, ThreadWorkspaceInput, ThreadsQuery,
-    ThreadsResponse, TickReviewFileInput, TranscriptCursorToken, TranscriptDeltaEvent,
-    TranscriptResyncEvent, UpdateSessionSettingsInput, WatchThreadsInput, WorkflowActionInput,
-    WorkflowActionReceipt, WorkflowsResponse, WorkspaceDiffResponse, WorkspaceGitContextView,
-    WorkspaceTrustInput, WorkspaceTrustReceipt, TRANSCRIPT_RESYNC_EVENT_KIND,
-    TRANSCRIPT_STREAM_LAGGED_EVENT_KIND,
+    SessionSnapshot, SessionSnapshotCompactProfile, SetThreadFlagInput, SetThreadPresentationInput,
+    SkillInvocationInput, StartSessionInput, StartTeamInput, StartTeamReceipt, StartWorkflowInput,
+    StartWorkflowReceipt, StopTurnInput, SubmitAskUserAnswerInput, TeamActionInput,
+    TeamActionReceipt, TeamFileResponse, TeamMarkInput, TeamsResponse, ThreadArchiveReceipt,
+    ThreadDeleteReceipt, ThreadEntryDetailResponse, ThreadFlagReceipt, ThreadPresentationReceipt,
+    ThreadRenameReceipt, ThreadSettingsView, ThreadSkillsView, ThreadTranscriptResponse,
+    ThreadWorkspaceInput, ThreadsQuery, ThreadsResponse, TickReviewFileInput,
+    TranscriptCursorToken, TranscriptDeltaEvent, TranscriptResyncEvent, UpdateSessionSettingsInput,
+    WatchThreadsInput, WorkflowActionInput, WorkflowActionReceipt, WorkflowsResponse,
+    WorkspaceDiffResponse, WorkspaceGitContextView, WorkspaceTrustInput, WorkspaceTrustReceipt,
+    TRANSCRIPT_RESYNC_EVENT_KIND, TRANSCRIPT_STREAM_LAGGED_EVENT_KIND,
 };
 use provider::ProviderImage;
 use relay_http::{
@@ -498,6 +498,10 @@ fn build_router(context: AppContext, web_assets: WebAssets) -> Router {
         )
         .route("/api/threads/:thread_id/rename", post(rename_thread))
         .route("/api/threads/:thread_id/flag", post(flag_thread))
+        .route(
+            "/api/threads/:thread_id/presentation",
+            post(set_thread_presentation),
+        )
         .route("/api/threads/:thread_id/archive", post(archive_thread))
         .route(
             "/api/threads/:thread_id/delete",
@@ -1837,6 +1841,19 @@ async fn flag_thread(
         .map(|receipt| Json(ApiEnvelope::ok(receipt)))
         // Same reasoning as rename_thread: every failure here is a rejected REQUEST,
         // never a provider error.
+        .map_err(bad_request)
+}
+
+async fn set_thread_presentation(
+    State(context): State<AppContext>,
+    Path(thread_id): Path<String>,
+    Json(input): Json<SetThreadPresentationInput>,
+) -> Result<Json<ApiEnvelope<ThreadPresentationReceipt>>, (StatusCode, Json<ApiError>)> {
+    context
+        .app
+        .set_thread_presentation(&thread_id, input)
+        .await
+        .map(|receipt| Json(ApiEnvelope::ok(receipt)))
         .map_err(bad_request)
 }
 

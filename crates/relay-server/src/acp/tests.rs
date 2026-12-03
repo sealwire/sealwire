@@ -4988,6 +4988,7 @@ async fn a_folder_process_dying_leaves_the_shared_processs_turns_running() {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         };
         relay.activate_thread(
             summary,

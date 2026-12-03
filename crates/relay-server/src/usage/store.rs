@@ -15,7 +15,7 @@ use super::{pricing, TokenUsage};
 
 /// Bumped only by adding a numbered migration below. `user_version` is a plain
 /// integer SQLite keeps in the file header, so this needs no table of its own.
-const LEDGER_SCHEMA_VERSION: i64 = 18;
+const LEDGER_SCHEMA_VERSION: i64 = 19;
 
 /// The relay's one database, beside `session.json`.
 pub(crate) fn database_path(state_path: &Path) -> PathBuf {
@@ -2178,6 +2178,19 @@ fn migrate(conn: &Connection) -> Result<(), String> {
              COMMIT;",
         )
         .map_err(|error| format!("migrate to 18: {error}"))?;
+    }
+
+    if version < 19 {
+        conn.execute_batch(
+            "BEGIN;
+             CREATE TABLE IF NOT EXISTS session_terminal (
+                 key  TEXT PRIMARY KEY,
+                 body TEXT NOT NULL
+             );
+             PRAGMA user_version = 19;
+             COMMIT;",
+        )
+        .map_err(|error| format!("migrate to 19: {error}"))?;
     }
 
     Ok(())

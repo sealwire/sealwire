@@ -15,7 +15,7 @@ use super::PERSISTED_STATE_VERSION;
 /// Settings live in one table keyed by name; every other table holds one entity per row.
 pub(crate) const SETTINGS_TABLE: &str = "relay_setting";
 
-pub(crate) const ENTITY_TABLES: [&str; 24] = [
+pub(crate) const ENTITY_TABLES: [&str; 25] = [
     SETTINGS_TABLE,
     "session_settings",
     "session_fork",
@@ -27,6 +27,7 @@ pub(crate) const ENTITY_TABLES: [&str; 24] = [
     "session_project",
     "session_custom_name",
     "session_flagged",
+    "session_terminal",
     "device_record",
     "paired_device",
     "push_subscription",
@@ -209,6 +210,9 @@ pub(crate) fn rows_of(state: &PersistedRelayState) -> Result<CoreRows, String> {
     for key in &state.thread_flagged {
         rows.put("session_flagged", key, &true)?;
     }
+    for key in &state.thread_terminal {
+        rows.put("session_terminal", key, &true)?;
+    }
     for (key, value) in &state.device_records {
         rows.put("device_record", key, value)?;
     }
@@ -305,6 +309,10 @@ pub(crate) fn state_from_rows(
         .rows("session_flagged")
         .map(|(key, _)| key.to_string())
         .collect();
+    let thread_terminal: HashSet<String> = rows
+        .rows("session_terminal")
+        .map(|(key, _)| key.to_string())
+        .collect();
 
     Ok(Some(PersistedRelayState {
         schema_version: PERSISTED_STATE_VERSION,
@@ -352,6 +360,7 @@ pub(crate) fn state_from_rows(
         thread_project_id: rows.map("session_project")?,
         thread_custom_name: rows.map("session_custom_name")?,
         thread_flagged,
+        thread_terminal,
         projects_revision: rows.setting("projects_revision")?,
         transcript_clock,
     }))

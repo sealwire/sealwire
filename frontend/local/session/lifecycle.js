@@ -1,4 +1,5 @@
-import { setSessionTerminalMode } from "../../shared/session-presentation.js";
+import { chooseSessionTerminalMode, syncSessionTerminalModes } from "../../shared/session-presentation.js";
+import { setThreadPresentation } from "../project-actions.js";
 import { transcriptRowKey } from "../../shared/transcript-row-key.js";
 import {
   approvalPolicyInput,
@@ -272,6 +273,7 @@ export function createLifecycleController(ctx) {
 
       state.threadGroups = buildNavigationThreadGroups(threads);
       state.threads = state.threadGroups.flatMap((group) => group.threads);
+      syncSessionTerminalModes(state.threads, "local");
       state.threadListStore.getState().finishRefresh();
       renderThreads();
       ctx.onThreadsUpdated?.();
@@ -374,7 +376,12 @@ export function createLifecycleController(ctx) {
           seedDefaults(payload.data);
           applySessionSnapshot(payload.data);
         });
-        if (newThreadId && draft.presentation === "terminal") setSessionTerminalMode(newThreadId, true, "local", draft.provider === "claude_code" && Boolean(String(draft.initialPrompt || "").trim()));
+        if (newThreadId && draft.presentation === "terminal") {
+          chooseSessionTerminalMode(newThreadId, true, {
+            persist: (id, terminal) => setThreadPresentation(apiFetch, id, terminal),
+            waitForInitialReply: draft.provider === "claude_code" && Boolean(String(draft.initialPrompt || "").trim()),
+          }).catch((error) => logLine(`Could not save the session view: ${error.message}`));
+        }
         messageInput.focus();
         await loadThreads("post-start refresh");
       } catch (error) {

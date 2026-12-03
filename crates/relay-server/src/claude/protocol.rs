@@ -32,6 +32,7 @@ pub(super) fn parse_thread_summary(value: &Value) -> Result<ThreadSummaryView, S
         forked_from: None,
         renamed: false,
         flagged: false,
+        terminal: false,
     })
 }
 

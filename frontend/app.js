@@ -1,4 +1,4 @@
-import { sessionTerminalMode, setSessionTerminalMode, terminalLaunchSelection } from "./shared/session-presentation.js";
+import { chooseSessionTerminalMode, sessionTerminalMode, terminalLaunchSelection } from "./shared/session-presentation.js";
 import { createLocalTerminalTransport } from "./shared/native-terminal.js";
 import {
   appShell,
@@ -225,6 +225,7 @@ import {
   renameProject,
   renameThread,
   setThreadFlag,
+  setThreadPresentation,
   deleteProject,
   assignThreadToProject,
   unassignThread,
@@ -2643,7 +2644,9 @@ flagThreadButton?.addEventListener("click", () => {
 });
 
 function openThreadTerminal(threadId, enabled = true) {
-  setSessionTerminalMode(threadId, enabled);
+  chooseSessionTerminalMode(threadId, enabled, {
+    persist: (id, terminal) => setThreadPresentation(apiFetch, id, terminal),
+  }).catch((error) => logLine(`Could not save the session view: ${error.message}`));
   void viewThreadById(threadId, {
     context: selectOwningContext({ threadId, threadProjectId: state.threadProjectId || {} }),
     preview: false,

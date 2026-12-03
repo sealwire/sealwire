@@ -407,6 +407,11 @@ pub(super) async fn execute_remote_action(
             .set_thread_flag(&thread_id, input)
             .await
             .map(|_| RemoteActionOutcome::default()),
+        // Ack-only too: other clients pick the view up from the bumped threads_revision.
+        RemoteActionRequest::SetThreadPresentation { thread_id, input } => state
+            .set_thread_presentation(&thread_id, input)
+            .await
+            .map(|_| RemoteActionOutcome::default()),
         // Ack-only, like RenameThread: the repair's own receipt is the fresh snapshot,
         // which every client is about to be sent anyway.
         RemoteActionRequest::RepairWorkspace { thread_id, input } => state

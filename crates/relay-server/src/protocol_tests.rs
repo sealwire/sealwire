@@ -2435,6 +2435,7 @@ fn threads_response_compact_for_broker_limits_serialized_size() {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             })
             .collect(),
         unavailable_providers: Vec::new(),
@@ -2480,6 +2481,7 @@ fn threads_response_stays_in_budget_when_every_session_is_renamed() {
                 forked_from: None,
                 renamed: true,
                 flagged: false,
+                terminal: false,
             })
             .collect(),
         unavailable_providers: Vec::new(),
@@ -2517,6 +2519,7 @@ fn threads_response_compact_for_local_web_is_less_aggressive() {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             })
             .collect(),
         unavailable_providers: Vec::new(),
@@ -2552,6 +2555,7 @@ fn threads_response_compact_for_ios_surface_currently_reuses_remote_budget() {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             })
             .collect(),
         unavailable_providers: Vec::new(),

@@ -464,6 +464,7 @@ pub(crate) fn thread_summary(
         forked_from: None,
         renamed: false,
         flagged: false,
+        terminal: false,
     })
 }
 

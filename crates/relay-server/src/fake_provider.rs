@@ -1016,6 +1016,7 @@ impl ProviderBridge for FakeProviderBridge {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         };
         self.threads.lock().await.insert(
             thread.id.clone(),
@@ -2723,6 +2724,7 @@ async fn restore_threads_from_relay(
         forked_from: None,
         renamed: false,
         flagged: false,
+        terminal: false,
     };
 
     HashMap::from([(
@@ -3195,6 +3197,7 @@ mod tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         }
     }
 

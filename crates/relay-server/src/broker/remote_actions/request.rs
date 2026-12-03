@@ -12,9 +12,9 @@ use crate::{
         ApplyFileChangeInput, ApprovalDecisionInput, ForkSessionInput, HeartbeatInput,
         ProjectActionInput, ReadThreadEntryDetailInput, ReadThreadTranscriptInput,
         RenameThreadInput, RepairWorkspaceInput, RequestReviewInput, ResumeSessionInput,
-        SendMessageInput, SetThreadFlagInput, SkillInvocationInput, StartSessionInput,
-        StartWorkflowInput, StopTurnInput, SubmitAskUserAnswerInput, ThreadsQuery,
-        UpdateSessionSettingsInput, WatchThreadsInput,
+        SendMessageInput, SetThreadFlagInput, SetThreadPresentationInput, SkillInvocationInput,
+        StartSessionInput, StartWorkflowInput, StopTurnInput, SubmitAskUserAnswerInput,
+        ThreadsQuery, UpdateSessionSettingsInput, WatchThreadsInput,
     },
     state::{ApnsTokenInput, PushSubscriptionInput, RequestClass},
 };
@@ -112,6 +112,10 @@ pub(in crate::broker) enum RemoteActionRequest {
     SetThreadFlag {
         thread_id: String,
         input: SetThreadFlagInput,
+    },
+    SetThreadPresentation {
+        thread_id: String,
+        input: SetThreadPresentationInput,
     },
     RepairWorkspace {
         thread_id: String,
@@ -342,6 +346,7 @@ impl RemoteActionRequest {
             Self::ProjectAction { .. } => RemoteActionKind::ProjectAction,
             Self::RenameThread { .. } => RemoteActionKind::RenameThread,
             Self::SetThreadFlag { .. } => RemoteActionKind::SetThreadFlag,
+            Self::SetThreadPresentation { .. } => RemoteActionKind::SetThreadPresentation,
             Self::RepairWorkspace { .. } => RemoteActionKind::RepairWorkspace,
             Self::FetchWorkspaceDiff { .. } => RemoteActionKind::FetchWorkspaceDiff,
             Self::FetchThreadWorkspace { .. } => RemoteActionKind::FetchThreadWorkspace,
@@ -494,6 +499,13 @@ impl RemoteActionRequest {
             } => {
                 input.device_id = Some(device_id);
                 Self::SetThreadFlag { thread_id, input }
+            }
+            Self::SetThreadPresentation {
+                thread_id,
+                mut input,
+            } => {
+                input.device_id = Some(device_id);
+                Self::SetThreadPresentation { thread_id, input }
             }
             Self::RepairWorkspace {
                 thread_id,
@@ -725,6 +737,7 @@ pub(in crate::broker) enum RemoteActionKind {
     ProjectAction,
     RenameThread,
     SetThreadFlag,
+    SetThreadPresentation,
     RepairWorkspace,
     FetchWorkspaceDiff,
     FetchWorkspaceGitContext,
@@ -788,6 +801,7 @@ impl RemoteActionKind {
             Self::ProjectAction => "project_action",
             Self::RenameThread => "rename_thread",
             Self::SetThreadFlag => "set_thread_flag",
+            Self::SetThreadPresentation => "set_thread_presentation",
             Self::RepairWorkspace => "repair_workspace",
             Self::FetchWorkspaceDiff => "fetch_workspace_diff",
             Self::FetchWorkspaceGitContext => "fetch_workspace_git_context",

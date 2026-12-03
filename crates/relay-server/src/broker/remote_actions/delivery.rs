@@ -1314,6 +1314,7 @@ pub(super) fn remote_action_result_kind(action: RemoteActionKind) -> RemoteActio
         | RemoteActionKind::ProjectAction
         | RemoteActionKind::RenameThread
         | RemoteActionKind::SetThreadFlag
+        | RemoteActionKind::SetThreadPresentation
         | RemoteActionKind::RepairWorkspace
         | RemoteActionKind::RequestReview
         | RemoteActionKind::StartWorkflow

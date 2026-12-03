@@ -41,9 +41,10 @@ async function routeApi(page) {
       return realFetch(input, init);
     };
   });
-  const starts = [], opens = [], settings = [];
+  const starts = [], opens = [], settings = [], views = [];
   let live = snapshot();
-  const localThreads = [...threads];
+  // Each case is a fresh relay: a view saved in one case must not leak into the next.
+  const localThreads = threads.map((thread) => ({ ...thread }));
   const respond = (route, data) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ ok: true, data }) });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
@@ -67,6 +68,14 @@ async function routeApi(page) {
       return respond(route, live);
     }
     if (pathname === "/api/session/settings") settings.push(request.postDataJSON());
+    const viewThreadId = pathname.match(/^\/api\/threads\/([^/]+)\/presentation$/)?.[1];
+    if (viewThreadId) {
+      const { terminal } = request.postDataJSON();
+      views.push([viewThreadId, terminal]);
+      const row = localThreads.find((thread) => thread.id === viewThreadId);
+      if (row) row.terminal = terminal;
+      return respond(route, { thread_id: viewThreadId, terminal });
+    }
     const threadId = new URL(request.url()).searchParams.get("thread_id");
     const transcriptThreadId = pathname.match(/^\/api\/threads\/([^/]+)\/transcript$/)?.[1];
     if (transcriptThreadId) {
@@ -84,7 +93,7 @@ async function routeApi(page) {
     if (pathname === "/api/session/terminal/read") return respond(route, { thread_id: threadId, terminal_id: "pty", offset: 1, cols: 80, rows: 20, data: "", reset: false, exited: false });
     return respond(route, []);
   });
-  return { starts, opens, settings };
+  return { starts, opens, settings, views };
 }
 async function choose(page, provider, presentation, model) {
   await page.locator("#launch-start-session-dialog-model").click();
@@ -159,6 +168,7 @@ async function runCase(browser, origin, mobile, locale) {
     assert.equal(calls.starts[0].sandbox, "danger-full-access");
     assert.equal(calls.starts[0].initial_prompt, mobile ? "Initial prompt exactly once" : null);
     assert.equal(calls.opens[0].thread_id, "created-1");
+    assert.deepEqual(calls.views, [["created-1", true]], "a terminal launch saves its view on the relay");
     const expandLabel = locale.startsWith("zh") ? "展开输入框" : "Expand message box";
     const collapseLabel = locale.startsWith("zh") ? "收起输入框" : "Collapse message box";
     const inTerminal = await composerState(page);
@@ -203,6 +213,10 @@ async function runCase(browser, origin, mobile, locale) {
     await page.locator('.session-tab[data-thread-id="created-1"]').click({ button: "right" });
     const terminalLabel = locale.startsWith("zh") ? "在终端中打开" : "Open in terminal";
     await page.getByRole("menuitem", { name: terminalLabel, exact: true }).click();
+    await page.locator('.session-presentation[data-session-mode="terminal"]').waitFor();
+    assert.deepEqual(calls.views.slice(1, 3), [["created-1", false], ["created-1", true]], "each menu switch is saved");
+    // A reload keeps the saved view: the page reads it back off the session list.
+    await page.reload();
     await page.locator('.session-presentation[data-session-mode="terminal"]').waitFor();
     await page.waitForFunction(() => document.querySelector("#composer-collapse-mount .composer-collapse-toggle"));
     assert.equal((await composerState(page)).boxVisible, mobile, "re-entering terminal mode starts collapsed again");

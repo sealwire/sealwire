@@ -264,6 +264,7 @@ impl ThreadRuntime {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             }),
             active_turn_id: None,
             turn_revision: 0,
@@ -1322,6 +1323,7 @@ mod tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         }
     }
 
@@ -2553,6 +2555,7 @@ mod cold_import_tests {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         }
     }
 

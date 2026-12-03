@@ -8298,6 +8298,7 @@ pub(super) async fn folder_limited_phone_state_and_relay(
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             },
             session_dir,
             "gpt-5",

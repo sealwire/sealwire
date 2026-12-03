@@ -1,4 +1,5 @@
-import { setSessionTerminalMode } from "../shared/session-presentation.js";
+import { chooseSessionTerminalMode, syncSessionTerminalModes } from "../shared/session-presentation.js";
+import { setRemoteThreadPresentation } from "./project-actions.js";
 import {
   transcriptDeltaIsFromAnotherGeneration,
   transcriptPageIsFromAnotherGeneration,
@@ -1475,7 +1476,11 @@ export async function startRemoteSession(sessionDraftOverride = null) {
     });
     const threadId = result.snapshot?.active_thread_id;
     if (threadId && sessionDraft.presentation === "terminal") {
-      setSessionTerminalMode(threadId, true, `remote:${relayId}`, sessionDraft.provider === "claude_code" && Boolean(sessionDraft.initialPrompt.trim()));
+      chooseSessionTerminalMode(threadId, true, {
+        scope: `remote:${relayId}`,
+        persist: setRemoteThreadPresentation,
+        waitForInitialReply: sessionDraft.provider === "claude_code" && Boolean(sessionDraft.initialPrompt.trim()),
+      }).catch((error) => renderLog(`Could not save the session view: ${error.message}`));
     }
     return { ok: true };
   } catch (error) {
@@ -1568,6 +1573,7 @@ export async function refreshRemoteThreads(reason, options = {}) {
       return threads;
     }
     applyRemoteSurfacePatch(createRemoteThreadsPatch(threads));
+    syncSessionTerminalModes(threads, `remote:${state.remoteAuth?.relayId}`);
     return threads;
   } catch (error) {
     // A superseded refresh did not fail — it was overtaken, and a fresh fetch CANCELS the

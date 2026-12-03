@@ -936,6 +936,46 @@ impl AppState {
         })
     }
 
+    /// Switch a session between its conversation and its native terminal view, for
+    /// every device. Same guards as the flag: the session must exist here and be in scope.
+    pub async fn set_thread_presentation(
+        &self,
+        thread_id: &str,
+        input: SetThreadPresentationInput,
+    ) -> Result<ThreadPresentationReceipt, String> {
+        let thread_id = self.canonical_session_id(thread_id).await?;
+        let thread_id = thread_id.as_str();
+        if thread_id.len() > MAX_THREAD_ID_BYTES {
+            return Err(format!(
+                "thread id must be at most {MAX_THREAD_ID_BYTES} bytes"
+            ));
+        }
+        let mut relay = self.relay.write().await;
+        if relay.thread_is_locally_deleted(thread_id) {
+            return Err(format!("session `{thread_id}` was deleted"));
+        }
+        let Some(cwd) = relay.thread_cwd(thread_id) else {
+            return Err(format!(
+                "session `{thread_id}` is not available on this relay"
+            ));
+        };
+        if !relay
+            .workspace_scope(input.device_id.as_deref())
+            .allows(&cwd)
+        {
+            return Err(format!(
+                "session `{thread_id}` is outside this device's allowed paths"
+            ));
+        }
+        if relay.set_thread_terminal(thread_id, input.terminal) {
+            relay.notify();
+        }
+        Ok(ThreadPresentationReceipt {
+            thread_id: thread_id.to_string(),
+            terminal: input.terminal,
+        })
+    }
+
     /// Archive a thread (soft remove from local history). If the thread is the
     /// PARENT of reviewer thread(s), `delete_reviewers` decides their fate:
     /// `Some(true)` → permanently delete them (reviewer threads have no "archived"

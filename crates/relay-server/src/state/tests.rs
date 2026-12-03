@@ -111,6 +111,7 @@ fn test_persisted_state() -> PersistedRelayState {
         thread_project_id: Default::default(),
         thread_custom_name: Default::default(),
         thread_flagged: Default::default(),
+        thread_terminal: Default::default(),
         projects_revision: 0,
         transcript_clock: 0,
     }
@@ -236,6 +237,7 @@ fn test_thread(id: &str, cwd: &str) -> ThreadSummaryView {
         forked_from: None,
         renamed: false,
         flagged: false,
+        terminal: false,
     }
 }
 
@@ -4225,6 +4227,40 @@ fn filter_deleted_threads_hides_locally_purged_threads() {
     assert_eq!(filtered[0].id, "thread-keep");
 }
 
+// The view a person picked for a session is theirs to keep: a reload, another device or
+// a relay restart must not drop them back into the conversation.
+#[test]
+fn a_sessions_terminal_view_survives_a_restart_and_clears_when_switched_back() {
+    let directory = tempfile::tempdir().unwrap();
+    let store = crate::usage::store::UsageStore::open(&directory.path().join("sealwire.db"));
+    let reopen = |relay: &RelayState| {
+        super::core_store::commit(&store, &PersistedRelayState::from_relay(relay))
+            .expect("state should save");
+        let loaded = super::core_store::load(&store)
+            .expect("state should load")
+            .expect("state should exist");
+        let mut restored = test_state();
+        restored.apply_persisted(&loaded);
+        restored
+    };
+    let mut relay = test_state();
+    assert!(relay.set_thread_terminal("thread-1", true));
+    assert!(
+        !relay.set_thread_terminal("thread-1", true),
+        "no change, no revision bump"
+    );
+
+    let restored = reopen(&relay);
+    assert!(restored.thread_terminal("thread-1"));
+    assert!(!restored.thread_terminal("thread-2"));
+
+    relay.set_thread_terminal("thread-1", false);
+    assert!(
+        !reopen(&relay).thread_terminal("thread-1"),
+        "the saved row must go too"
+    );
+}
+
 #[test]
 fn core_state_round_trips_through_the_database() {
     let directory = tempfile::tempdir().unwrap();
@@ -6183,6 +6219,7 @@ mod paged_history_merge_tests {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             },
             "/repo",
             "sonnet",
@@ -6274,6 +6311,7 @@ mod paged_history_merge_tests {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             },
             "/repo",
             "sonnet",

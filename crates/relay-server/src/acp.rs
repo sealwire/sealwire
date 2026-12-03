@@ -1044,6 +1044,7 @@ impl AcpBridge {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         };
         absorb_thread_cwds(&mut *self.sessions.lock().await, &[listed]);
     }
@@ -1366,6 +1367,7 @@ fn empty_thread_sync(thread_id: &str, cwd: &str, provider_key: &'static str) -> 
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         },
         status: "idle".to_string(),
         active_flags: Vec::new(),
@@ -1802,6 +1804,7 @@ impl ProviderBridge for AcpBridge {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             },
             consumed_initial_prompt: false,
             initial_user_message: None,
@@ -2047,6 +2050,7 @@ impl ProviderBridge for AcpBridge {
                 forked_from: None,
                 renamed: false,
                 flagged: false,
+                terminal: false,
             },
             status: "idle".to_string(),
             active_flags: Vec::new(),

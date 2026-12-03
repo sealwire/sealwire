@@ -54,6 +54,13 @@ export const setRemoteThreadFlag = (threadId, flagged) =>
     input: { flagged: Boolean(flagged) },
   });
 
+/** Save whether a session shows its native terminal. Ack-only, same shape as the flag. */
+export const setRemoteThreadPresentation = (threadId, terminal) =>
+  dispatchOrRecover("set_thread_presentation", {
+    thread_id: threadId,
+    input: { terminal: Boolean(terminal) },
+  });
+
 // Not claim-gated: a paired device must see what it is about to launch into
 // without taking control of whatever session is running.
 export async function fetchRemoteWorkspaceGitContext(cwd) {

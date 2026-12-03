@@ -353,6 +353,7 @@ impl Document {
             forked_from: None,
             renamed: false,
             flagged: false,
+            terminal: false,
         };
         Ok(ThreadSyncData {
             thread,

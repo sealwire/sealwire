@@ -3181,6 +3181,9 @@ pub struct ThreadSummaryView {
     /// so the overwhelming majority (unflagged) rows cost nothing on the wire.
     #[serde(default, skip_serializing_if = "is_false")]
     pub flagged: bool,
+    /// Whether the user switched this session to its native terminal view.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub terminal: bool,
 }
 
 /// A persisted, named grouping of sessions — the user-facing "Project". Orthogonal
@@ -3426,6 +3429,21 @@ pub struct ThreadFlagReceipt {
     pub thread_id: String,
     pub flagged: bool,
     pub message: String,
+}
+
+/// Body of the session view switch: `terminal` shows the native terminal, `false` the
+/// conversation. `device_id` is stamped server-side on the broker path, as for the flag.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SetThreadPresentationInput {
+    pub terminal: bool,
+    #[serde(default)]
+    pub device_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ThreadPresentationReceipt {
+    pub thread_id: String,
+    pub terminal: bool,
 }
 
 /// Optional body shared by the thread `delete` and `archive` endpoints. When the
