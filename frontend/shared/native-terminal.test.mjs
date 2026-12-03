@@ -4,15 +4,16 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SessionPresentation, workflowEntries, createLocalTerminalTransport } from "./native-terminal.js";
 
-test("terminal mode retains workflow cards, user questions and failures", () => {
+// The terminal already prints a failed turn itself (usage limit, auth), so a card below it repeats it.
+test("terminal mode retains workflow cards and user questions, not failures", () => {
   const cards = [
     { kind: "user_text", injection: { kind: "handover_request", handover: { id: "h" } } },
     { kind: "agent_text", injection: { kind: "delegate_brief", delegate: [] } },
     { kind: "user_text", injection: { kind: "goal_turn", goal_turn: {} } },
     { kind: "tool_call", injection: { kind: "review_call", review: {} } },
-    { kind: "review_result_line" }, { kind: "error", text: "turn failed" },
+    { kind: "review_result_line" },
   ];
-  const normal = [{ kind: "user_text" }, { kind: "agent_text" }, { kind: "command" }];
+  const normal = [{ kind: "user_text" }, { kind: "agent_text" }, { kind: "command" }, { kind: "error", text: "You've hit your 5-hour limit" }];
   assert.deepEqual(workflowEntries([...normal, ...cards]), cards);
 });
 

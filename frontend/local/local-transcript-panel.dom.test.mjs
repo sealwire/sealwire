@@ -727,8 +727,10 @@ test("terminal mode shows no empty-session card under the terminal", () => {
       view.render({ session, activeThreadId: "tui", entries: chat, ...props });
       assert.doesNotMatch(view.host.textContent, /No messages yet|Read-only|Loading this saved|Ready copy marker|hello/, JSON.stringify(props));
     }
-    view.render({ session, activeThreadId: "tui", entries: [...chat, { item_id: "e", kind: "error", text: "turn failed" }] });
-    assert.match(view.host.textContent, /turn failed/, "workflow rows still show under the terminal");
+    const reviewLine = { item_id: "r", kind: "review_result_line", review: { parent_provider: "codex" }, round: { verdict: "approve" } };
+    view.render({ session, activeThreadId: "tui", entries: [...chat, { item_id: "e", kind: "error", text: "turn failed" }, reviewLine] });
+    assert.match(view.host.textContent, /Result sent to/, "workflow rows still show under the terminal");
+    assert.doesNotMatch(view.host.textContent, /turn failed/, "the terminal prints its own failures");
   } finally {
     setSessionTerminalMode("tui", false);
     view.unmount();

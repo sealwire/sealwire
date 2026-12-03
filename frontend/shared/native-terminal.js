@@ -14,7 +14,7 @@ export function useTerminalMode(threadId, scope = "local", capable = true, activ
 }
 
 export function workflowEntries(entries) {
-  return (entries || []).filter((entry) => entry.injection || entry.kind === "error" || !["user_text", "agent_text", "reasoning", "command", "tool_call"].includes(entry.kind));
+  return (entries || []).filter((entry) => entry.injection || !["user_text", "agent_text", "reasoning", "command", "tool_call", "error"].includes(entry.kind));
 }
 
 export function createLocalTerminalTransport(apiFetch, getDeviceId) {
