@@ -211,3 +211,9 @@ test("the review nudge comes back once the person speaks in the thread again", (
   };
   assert.equal(offersReviewNudge(asker, null, "t"), true, "an answer coming back is the asker's own work");
 });
+
+test("the review nudge stays out of a session shown as a terminal", () => {
+  const session = { transcript: [userRow("mine"), agentRow("a")] };
+  assert.equal(offersReviewNudge(session, null, "t", { terminal: true }), false);
+  assert.equal(offersReviewNudge(session, null, "t", { terminal: false }), true);
+});

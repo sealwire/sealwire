@@ -1936,6 +1936,9 @@ function RemoteApp() {
   // dead on iOS and fork was reachable only from a transcript message.
   const presentationScope = `remote:${currentState.remoteAuth?.relayId}`;
   const actionsSheetTerminalMode = useSessionTerminalMode(actionsSheetThreadId, presentationScope);
+  const viewedTerminalMode =
+    useSessionTerminalMode(remoteViewedThreadId, presentationScope)
+    && session?.native_terminal_providers?.includes(session?.provider) === true;
   const selectSheetFor = (threadId) => {
     // A row reached through search is routinely absent from the authoritative list; with
     // a bare lookup its "⋯" would report no actions and do nothing.
@@ -2710,7 +2713,7 @@ function RemoteApp() {
           reviewNudgeModel: {
             canRequest:
               canRequestRemoteReview
-              && offersReviewNudge(session, remoteReviews, remoteViewedThreadId),
+              && offersReviewNudge(session, remoteReviews, remoteViewedThreadId, { terminal: viewedTerminalMode }),
             reviewModel: reviewLaunchModel,
             // The composer nudge launcher needs the reusable-reviewer list too, or it shows
             // no "reuse an existing reviewer" option. Source it from the dedicated reviews

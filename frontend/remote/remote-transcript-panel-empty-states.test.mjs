@@ -198,8 +198,8 @@ test("remote transcript file links copy relay paths instead of opening a local e
   }
 });
 
-// Under the terminal the chat rows live in the terminal, so an empty list is normal there.
-test("terminal mode shows no ready card under the terminal", () => {
+// Everything the transcript holds is in the terminal too, so nothing is repeated under it.
+test("terminal mode shows nothing from the transcript under the terminal", () => {
   setSessionTerminalMode("tui", true, "remote:r1");
   const { caught, host, root } = mount(baseProps({
     currentState: { remoteAuth: { relayId: "r1" } },
@@ -207,13 +207,17 @@ test("terminal mode shows no ready card under the terminal", () => {
       active_thread_id: "tui",
       provider: "codex",
       native_terminal_providers: ["codex"],
-      transcript: [{ item_id: "u", kind: "user_text", text: "hello" }],
+      transcript: [
+        { item_id: "u", kind: "user_text", text: "hello" },
+        { item_id: "r", kind: "review_result_line", review: { parent_provider: "codex" }, round: { verdict: "approve" } },
+      ],
     },
     sessionView: { approval: null, canCompose: true, canWrite: true },
   }));
   try {
     assert.equal(caught, null);
-    assert.doesNotMatch(host.textContent, /The remote session is live|hello/);
+    assert.doesNotMatch(host.textContent, /The remote session is live|hello|Result sent to/);
+    assert.equal(host.querySelector(".session-presentation-cards")?.childElementCount, 0, "nothing to show, so the strip under the terminal takes no room");
   } finally {
     act(() => root.unmount());
     host.remove();

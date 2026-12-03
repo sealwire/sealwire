@@ -13,10 +13,6 @@ export function useTerminalMode(threadId, scope = "local", capable = true, activ
   return [capable && enabled, waiting];
 }
 
-export function workflowEntries(entries) {
-  return (entries || []).filter((entry) => entry.injection || !["user_text", "agent_text", "reasoning", "command", "tool_call", "error"].includes(entry.kind));
-}
-
 export function createLocalTerminalTransport(apiFetch, getDeviceId) {
   const transport = async (action, input) => {
     const bodyInput = { ...input, device_id: getDeviceId() };
@@ -37,19 +33,21 @@ export function createLocalTerminalTransport(apiFetch, getDeviceId) {
 // Switching view lives in the session's menus ("Open in terminal"), not on the page.
 export function SessionPresentation({ threadId, provider, nativeTerminalProviders = [], transport, terminalMode, activeTurnId, waitForInitialReply = false, children }) {
   if (!threadId || !nativeTerminalProviders.includes(provider) || !transport) return children;
-  return h("div", { className: "session-presentation", "data-session-mode": terminalMode ? "terminal" : "conversation" },
-    terminalMode && provider === "claude_code" ? h("p", { className: "native-terminal-policy", role: "note" }, t("Claude terminal requires Full access (YOLO). Shell commands run directly.")) : null,
-    terminalMode ? h(NativeTerminal, { key: threadId, threadId, transport, waitUntilIdle: waitForInitialReply && Boolean(activeTurnId) }) : null,
-    children);
+  if (!terminalMode) return h("div", { className: "session-presentation", "data-session-mode": "conversation" }, children);
+  const note = provider === "claude_code" ? t("Claude terminal requires Full access (YOLO). Shell commands run directly.") : null;
+  return h("div", { className: "session-presentation", "data-session-mode": "terminal" },
+    h(NativeTerminal, { key: threadId, threadId, transport, note, waitUntilIdle: waitForInitialReply && Boolean(activeTurnId) }),
+    h("div", { className: "session-presentation-cards" }, children));
 }
 
-function NativeTerminal({ threadId, transport, waitUntilIdle }) {
+function NativeTerminal({ threadId, transport, note, waitUntilIdle }) {
   const [waitingForIdle, setWaitingForIdle] = useState(waitUntilIdle);
   useEffect(() => { if (!waitUntilIdle) setWaitingForIdle(false); }, [waitUntilIdle]);
   const mount = useRef(null);
   const controls = useRef({});
   const [running, setRunning] = useState(true);
   const [exited, setExited] = useState(false);
+  const [live, setLive] = useState(false);
   const [error, setError] = useState("");
   const [status, setStatus] = useState(waitUntilIdle ? t("Terminal will open after the current reply") : t("Connecting terminal…"));
   const [attempt, setAttempt] = useState(0);
@@ -109,15 +107,17 @@ function NativeTerminal({ threadId, transport, waitUntilIdle }) {
         await writes;
         await transport("close", { thread_id: threadId, terminal_id: terminalId });
         setRunning(false);
+        setLive(false);
         setStatus(t("Terminal closed; session keeps running"));
       } catch (error) { closing = false; report(error); }
     };
     async function run() {
       setError("");
       setExited(false);
+      setLive(false);
       setStatus(t("Connecting terminal…"));
       const [{ Terminal }, { FitAddon }, { WebglAddon }] = await Promise.all([
-        import("@xterm/xterm"), import("@xterm/addon-fit"), import("@xterm/addon-webgl"), import("@xterm/xterm/css/xterm.css"), import("./native-terminal.css"),
+        import("@xterm/xterm"), import("@xterm/addon-fit"), import("@xterm/addon-webgl"), import("@xterm/xterm/css/xterm.css"),
       ]);
       if (cancelled) return;
       terminal = new Terminal({ cursorBlink: true, convertEol: false, fontSize: 13, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", scrollback: 3000, theme: { background: "#151515", foreground: "#e5e5e5" } });
@@ -151,6 +151,7 @@ function NativeTerminal({ threadId, transport, waitUntilIdle }) {
         if (pendingSize === `${frame.terminal_id}:${frame.cols}:${frame.rows}`) pendingSize = null;
         if (cancelled || closing) return;
         setExited(frame.exited);
+        setLive(!frame.exited);
         setStatus(frame.exited ? t("Terminal exited") : t("Live terminal"));
         if (replaced) queueMicrotask(resize);
       }
@@ -197,7 +198,9 @@ function NativeTerminal({ threadId, transport, waitUntilIdle }) {
   const reconnect = () => { setRunning(true); setAttempt((n) => n + 1); };
   return h("section", { className: "native-terminal", "aria-label": t("Native agent terminal") },
     h("div", { className: "native-terminal-toolbar" },
-      h("span", { className: "native-terminal-status", role: "status" }, status),
+      // Once connected the screen speaks for itself; the status stays for screen readers.
+      h("span", { className: live ? "native-terminal-status sr-only" : "native-terminal-status", role: "status" }, status),
+      live && note ? h("span", { className: "native-terminal-note", role: "note", title: note }, note) : null,
       waitingForIdle ? null : running && !exited ? h("button", { type: "button", onClick: () => controls.current.close?.() }, t("Close terminal")) : h("button", { type: "button", onClick: reconnect }, t("Reconnect"))),
     h("div", { className: "native-terminal-screen", ref: mount }),
     !waitingForIdle && running && !exited ? h("div", { className: "native-terminal-keys", "aria-label": t("Terminal keys") },

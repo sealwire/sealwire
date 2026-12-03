@@ -137,6 +137,7 @@ async function api(route, input) {
   return result.data ?? result;
 }
 let browser;
+let phoneBrowser;
 let terminal;
 let thread;
 let output = "";
@@ -437,7 +438,10 @@ try {
     if (brokerPort) {
       await page.setViewportSize({ width: 1280, height: 900 });
       const pairing = await startPairingFromLocalPage(page, { lanIp: "127.0.0.1", brokerPort, timeoutMs: 30000 });
-      const phone = await context.newPage();
+      // A touch screen, so the on-screen key row shows as it does on a real phone.
+      const phoneLaunch = await launchBrowser({ contextOptions: { hasTouch: true } });
+      phoneBrowser = phoneLaunch.browser;
+      const phone = await phoneLaunch.context.newPage();
       const phoneWire = { inputs: 0, terminalFrames: 0, rateLimited: 0 };
       phone.on("websocket", (socket) => {
         socket.on("framesent", ({ payload }) => {
@@ -463,7 +467,7 @@ try {
         await row.locator(".conversation-more").click();
         await phone.locator("#remote-thread-actions-sheet .thread-actions-item", { hasText: label }).click();
       };
-      await phoneMenu("Open in terminal");
+      // The desktop already opened this session in the terminal; that choice is the session's.
       await phone.getByText("Live terminal", { exact: true }).waitFor();
       await phone.locator(".native-terminal .xterm-helper-textarea").focus();
       if (process.env.NATIVE_TERMINAL_PRESSURE === "1") {
@@ -569,6 +573,7 @@ try {
   await fs.writeFile(path.join(root, "relay.log"), relay._logBuffer.join("\n"));
   if (broker) await fs.writeFile(path.join(root, "broker.log"), broker._logBuffer.join("\n"));
   await browser?.close();
+  await phoneBrowser?.close();
   await stopManagedProcess(relay);
   await stopManagedProcess(broker);
   model.closeAllConnections();

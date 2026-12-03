@@ -1,5 +1,5 @@
 import { createRemoteTerminalTransport } from "./terminal-transport.js";
-import { SessionPresentation, useTerminalMode, workflowEntries } from "../shared/native-terminal.js";
+import { SessionPresentation, useTerminalMode } from "../shared/native-terminal.js";
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { TranscriptPane } from "../shared/transcript-pane.js";
@@ -23,6 +23,7 @@ import { reviewActivity } from "../shared/review-state.js";
 import { t } from "../shared/i18n.js";
 
 const h = React.createElement;
+const NO_ENTRIES = [];
 
 
 export function RemoteTranscriptPanel({
@@ -64,7 +65,8 @@ export function RemoteTranscriptPanel({
   // Filtered HERE, before the scroll bookkeeping below — a withdrawn row must
   // not anchor "latest user message" scrolling any more than it may render.
   const [terminalMode, waitForInitialReply] = useTerminalMode(session?.active_thread_id, `remote:${relayId}`, session?.native_terminal_providers?.includes(session?.provider) === true, session?.active_turn_id);
-  const entries = visibleTranscriptEntries(terminalMode ? workflowEntries(session?.transcript) : session?.transcript);
+  // The terminal shows the whole conversation, workflow briefs included, so nothing repeats under it.
+  const entries = terminalMode ? NO_ENTRIES : visibleTranscriptEntries(session?.transcript);
   const hydrationLoading = Boolean(
     session?.transcript_truncated
       && currentState.transcriptHydrationBaseSnapshot
@@ -164,14 +166,16 @@ export function RemoteTranscriptPanel({
         title: t("No remote session yet"),
       });
     }
+  } else if (terminalMode && !entries.length && !approval) {
+    // Chat rows live in the terminal, so an empty list there is normal, not "ready".
+    body = null;
   } else {
     body = h(TranscriptPane, {
       approval,
       emptyContent: null,
       entries,
       hydrationLoading,
-      // Chat rows live in the terminal, so an empty list there is normal, not "ready".
-      readyState: terminalMode ? null : {
+      readyState: {
         readyCopy: t("The remote session is live. Send the first prompt below when you're ready."),
         session,
         shortId,

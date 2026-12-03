@@ -711,9 +711,8 @@ test("scroll fallback: a sentinel swap with a frame queued does not overlap the 
   }
 });
 
-// Under the terminal the chat rows are filtered out because they live in the terminal,
-// so an empty list there is normal and saying "no messages" or "ready" would be untrue.
-test("terminal mode shows no empty-session card under the terminal", () => {
+// Everything the transcript holds is in the terminal too, so nothing is repeated under it.
+test("terminal mode shows nothing from the transcript under the terminal", () => {
   const view = mount();
   const session = { active_thread_id: "tui", provider: "codex", native_terminal_providers: ["codex"] };
   const chat = [{ item_id: "u", kind: "user_text", text: "hello" }, { item_id: "a", kind: "agent_text", text: "Hi!" }];
@@ -729,8 +728,9 @@ test("terminal mode shows no empty-session card under the terminal", () => {
     }
     const reviewLine = { item_id: "r", kind: "review_result_line", review: { parent_provider: "codex" }, round: { verdict: "approve" } };
     view.render({ session, activeThreadId: "tui", entries: [...chat, { item_id: "e", kind: "error", text: "turn failed" }, reviewLine] });
-    assert.match(view.host.textContent, /Result sent to/, "workflow rows still show under the terminal");
-    assert.doesNotMatch(view.host.textContent, /turn failed/, "the terminal prints its own failures");
+    assert.doesNotMatch(view.host.textContent, /turn failed|Result sent to/, "the terminal is the whole page; workflow cards live in the conversation view");
+    view.render({ session, activeThreadId: "tui", entries: chat, approval: { request_id: "a", kind: "command", command: "rm -rf build" } });
+    assert.ok(view.host.querySelector('[aria-label="Approval required"]'), "a pending approval blocks the turn, so it stays reachable");
   } finally {
     setSessionTerminalMode("tui", false);
     view.unmount();

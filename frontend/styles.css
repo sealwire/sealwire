@@ -13767,3 +13767,122 @@ button.editor-change-group-title:hover {
   flex: none;
 }
 
+/* NATIVE TERMINAL — in terminal mode the terminal is the page: edge to edge between
+   the session tabs and the composer. Only a pending approval gets a strip under it. */
+.chat-shell .console-grid:has(.session-presentation[data-session-mode="terminal"]) {
+  padding: 0;
+}
+
+.chat-shell .chat-thread:has(> .session-presentation[data-session-mode="terminal"]) {
+  padding: 0;
+  overflow: hidden;
+}
+
+.session-presentation[data-session-mode="terminal"] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.session-presentation-cards {
+  flex: 0 1 auto;
+  max-height: 40%;
+  overflow-y: auto;
+  padding: 12px 24px;
+}
+
+.session-presentation-cards:empty {
+  display: none;
+}
+
+.native-terminal {
+  /* Matches the xterm theme set in native-terminal.js. */
+  --terminal-bg: #151515;
+  --terminal-fg: #e5e5e5;
+  --terminal-muted: #9a9a9a;
+  --terminal-border: #555;
+  --terminal-error: #ffb3b3;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--terminal-bg);
+  color: var(--terminal-fg);
+  padding: 2px 10px 8px;
+}
+
+.native-terminal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+
+.native-terminal-toolbar > button {
+  margin-left: auto;
+}
+
+.native-terminal-toolbar button,
+.native-terminal-keys button {
+  flex-shrink: 0;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--terminal-border);
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+}
+
+.native-terminal-status,
+.native-terminal-note {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--terminal-muted);
+}
+
+.native-terminal-screen {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.native-terminal-screen .xterm {
+  height: 100%;
+}
+
+/* xterm.css paints the area below the last full row black; match the screen instead. */
+.native-terminal-screen .xterm .xterm-viewport {
+  background-color: var(--terminal-bg);
+}
+
+/* Esc, Tab and Ctrl+C are missing from on-screen keyboards; a real keyboard has them. */
+.native-terminal-keys {
+  display: flex;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .native-terminal-keys {
+    display: none;
+  }
+}
+
+.native-terminal-error {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding-top: 10px;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  color: var(--terminal-error);
+}
+
+.native-terminal-error button {
+  flex-shrink: 0;
+}

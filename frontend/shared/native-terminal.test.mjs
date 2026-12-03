@@ -2,20 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SessionPresentation, workflowEntries, createLocalTerminalTransport } from "./native-terminal.js";
-
-// The terminal already prints a failed turn itself (usage limit, auth), so a card below it repeats it.
-test("terminal mode retains workflow cards and user questions, not failures", () => {
-  const cards = [
-    { kind: "user_text", injection: { kind: "handover_request", handover: { id: "h" } } },
-    { kind: "agent_text", injection: { kind: "delegate_brief", delegate: [] } },
-    { kind: "user_text", injection: { kind: "goal_turn", goal_turn: {} } },
-    { kind: "tool_call", injection: { kind: "review_call", review: {} } },
-    { kind: "review_result_line" },
-  ];
-  const normal = [{ kind: "user_text" }, { kind: "agent_text" }, { kind: "command" }, { kind: "error", text: "You've hit your 5-hour limit" }];
-  assert.deepEqual(workflowEntries([...normal, ...cards]), cards);
-});
+import { SessionPresentation, createLocalTerminalTransport } from "./native-terminal.js";
 
 test("local terminal transport pins each request to the invoking device and session", async () => {
   const calls = [];

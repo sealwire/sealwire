@@ -310,8 +310,9 @@ const WORK_FOR_ANOTHER_AGENT = new Set(["delegate_task", "delegate_nudge"]);
 // The idle nudge offers a review of the person's own changes, which a reviewer's thread
 // and a round of another agent's task are not. Kept apart from `canRequestReview`: the
 // other review entry points stay open in those threads.
-export function offersReviewNudge(session, reviews, threadId) {
-  if (!threadId) return false;
+// A terminal session fills the page, so the footer prompt would sit between it and the composer.
+export function offersReviewNudge(session, reviews, threadId, { terminal = false } = {}) {
+  if (!threadId || terminal) return false;
   const reviewers = [...(reviews?.reviewer_threads || []), ...(session?.reviewer_threads || [])];
   if (reviewers.some((entry) => entry?.reviewer_thread_id === threadId)) return false;
   // Other rows the relay sent are not the person, so only their own words end it.

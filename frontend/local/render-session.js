@@ -1077,16 +1077,20 @@ export function createSessionRenderer({
   // The session the composer last drew for, and the thread whose terminal collapsed it.
   let composerCollapseSession = null;
   let composerCollapseThread = null;
-  function renderComposerCollapse(session) {
-    composerCollapseSession = session;
+  function showsTerminal(session) {
     const threadId = session?.active_thread_id || null;
-    const terminal = Boolean(
+    return Boolean(
       terminalTransport &&
         threadId &&
         isViewingConversation(session) &&
         session.native_terminal_providers?.includes(session.provider) &&
         sessionTerminalMode(threadId)
     );
+  }
+  function renderComposerCollapse(session) {
+    composerCollapseSession = session;
+    const threadId = session?.active_thread_id || null;
+    const terminal = showsTerminal(session);
     composerCollapseThread = terminal ? threadId : null;
     const collapsed = terminal && composerCollapsed(threadId);
     messageForm.classList.toggle("is-collapsed", collapsed);
@@ -1103,7 +1107,9 @@ export function createSessionRenderer({
   // synchronous root render is refused.
   subscribeSessionPresentation(() => {
     queueMicrotask(() => {
-      if (composerCollapseSession) renderComposerCollapse(composerCollapseSession);
+      if (!composerCollapseSession) return;
+      renderComposerCollapse(composerCollapseSession);
+      renderReviewIdleNudge(composerCollapseSession);
     });
   });
   messageInput?.addEventListener("focus", () => {
@@ -1215,7 +1221,7 @@ export function createSessionRenderer({
       typeof requestReview === "function" &&
       isViewingConversation(session) &&
       canRequestReview(session, state.deviceId, threadId) &&
-      offersReviewNudge(session, reviewsCache.current(), threadId);
+      offersReviewNudge(session, reviewsCache.current(), threadId, { terminal: showsTerminal(session) });
     reviewIdleNudge.hidden = !show;
     if (!show) {
       renderReactContent(reviewIdleNudge, null);

@@ -1,4 +1,4 @@
-import { SessionPresentation, useTerminalMode, workflowEntries } from "../shared/native-terminal.js";
+import { SessionPresentation, useTerminalMode } from "../shared/native-terminal.js";
 import React, { useLayoutEffect, useRef } from "react";
 
 import { ConversationEmptyState } from "../shared/conversation.js";
@@ -10,6 +10,7 @@ import { visibleTranscriptEntries } from "../shared/withdrawn-transcript.js";
 import { t } from "../shared/i18n.js";
 
 const h = React.createElement;
+const NO_ENTRIES = [];
 
 // Owns the six branches render-session.js's renderTranscript used to pick
 // imperatively, the transcript history loader's attach/sync/detach lifecycle,
@@ -42,7 +43,8 @@ export function LocalTranscriptPanel({
   // Filtered HERE, before the scroll bookkeeping below — a withdrawn row must
   // not anchor "latest user message" scrolling any more than it may render.
   const [terminalMode, waitForInitialReply] = useTerminalMode(activeThreadId, "local", session?.native_terminal_providers?.includes(session?.provider) === true, session?.active_turn_id);
-  const entries = visibleTranscriptEntries(terminalMode ? workflowEntries(rawEntries) : rawEntries);
+  // The terminal shows the whole conversation, workflow briefs included, so nothing repeats under it.
+  const entries = terminalMode ? NO_ENTRIES : visibleTranscriptEntries(rawEntries);
   const loaderRef = useRef(null);
   // Ref-latched so a changing onLoadOlderTranscript identity never forces the
   // attach effect (deps: [scrollElement]) to re-run and re-attach.
