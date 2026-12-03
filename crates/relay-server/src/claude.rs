@@ -2639,16 +2639,18 @@ async fn apply_worker_event(
                             );
                         }
                         relay.enqueue_error_push(&tid, reason.clone());
-                        // Relay-synthesized from the terminal, not an SDK item.
-                        relay.upsert_relay_named_item_for_thread(
-                            &tid,
-                            claude_turn_error_item_id(turn_id.as_deref()),
-                            TranscriptEntryKind::Error,
-                            Some(reason),
-                            "failed".to_string(),
-                            turn_id,
-                            None,
-                        );
+                        if !claude_turn_shows_provider_error(&relay, &tid, turn_id.as_deref()) {
+                            // Relay-synthesized from the terminal, not an SDK item.
+                            relay.upsert_relay_named_item_for_thread(
+                                &tid,
+                                claude_turn_error_item_id(turn_id.as_deref()),
+                                TranscriptEntryKind::Error,
+                                Some(reason),
+                                "failed".to_string(),
+                                turn_id,
+                                None,
+                            );
+                        }
                     }
                     // LAST, after every row this terminal writes: a reader that sees
                     // the terminal reads the transcript once and trusts what is there.
@@ -2716,18 +2718,21 @@ async fn apply_worker_event(
                             );
                         }
                         relay.enqueue_error_push(&thread_id, reason.clone());
-                        relay.bg_upsert_transcript_item(
-                            &thread_id,
-                            // Relay-synthesized from the terminal, not an SDK item.
-                            crate::state::IdSpace::Relay,
-                            claude_turn_error_item_id(turn_id.as_deref()),
-                            TranscriptEntryKind::Error,
-                            Some(reason),
-                            "failed".to_string(),
-                            turn_id,
-                            None,
-                            now,
-                        );
+                        if !claude_turn_shows_provider_error(&relay, &thread_id, turn_id.as_deref())
+                        {
+                            relay.bg_upsert_transcript_item(
+                                &thread_id,
+                                // Relay-synthesized from the terminal, not an SDK item.
+                                crate::state::IdSpace::Relay,
+                                claude_turn_error_item_id(turn_id.as_deref()),
+                                TranscriptEntryKind::Error,
+                                Some(reason),
+                                "failed".to_string(),
+                                turn_id,
+                                None,
+                                now,
+                            );
+                        }
                     }
                     // See the active arm: published last, once the rows are all in.
                     if let Some(turn_id) = terminal_turn_id.as_deref() {
@@ -2831,6 +2836,26 @@ fn claude_failed_turn_kind(payload: &Value) -> Option<TurnFailureKind> {
 /// upserts (never duplicates) the same entry.
 fn claude_turn_error_item_id(turn_id: Option<&str>) -> String {
     format!("turn-error:{}", turn_id.unwrap_or("unknown"))
+}
+
+/// The SDK's own error row for this turn (a usage limit with its reset time) already
+/// says why it failed, so a generic card from the terminal would only repeat it.
+fn claude_turn_shows_provider_error(
+    relay: &RelayState,
+    thread_id: &str,
+    turn_id: Option<&str>,
+) -> bool {
+    let Some(turn_id) = turn_id else {
+        return false;
+    };
+    let synthetic = claude_turn_error_item_id(Some(turn_id));
+    relay.runtime_for_thread(thread_id).is_some_and(|runtime| {
+        runtime.transcript.iter().any(|row| {
+            row.kind == TranscriptEntryKind::Error
+                && row.turn_id.as_deref() == Some(turn_id)
+                && row.relay_item_id.as_deref() != Some(synthetic.as_str())
+        })
+    })
 }
 
 /// Bill the tokens a finished Claude turn reported.
@@ -7131,6 +7156,56 @@ for await (const line of rl) {
             );
             assert_eq!(error.status, "failed");
             assert_eq!(error.turn_id.as_deref(), Some("turn-1"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_turn_that_already_showed_the_provider_error_gets_no_second_card() {
+        for peer in ["thread-a", "thread-b"] {
+            let state = test_relay_with_active_b().await;
+            for event in [
+                json!({ "type": "turn_started", "provider_session_id": peer, "turn_id": "turn-1" }),
+                json!({
+                    "type": "assistant_message",
+                    "provider_session_id": peer,
+                    "turn_id": "turn-1",
+                    "item_id": "assistant:limit",
+                    "status": "failed",
+                    "text": "You've hit your 5-hour limit · resets 10:10pm"
+                }),
+                json!({
+                    "type": "done",
+                    "provider_session_id": peer,
+                    "turn_id": "turn-1",
+                    "failed": true,
+                    "failure_kind": "usage_limit",
+                    "reason": "Claude turn failed: reached the usage limit"
+                }),
+            ] {
+                handle_worker_event(event, &state).await;
+            }
+
+            let relay = state.read().await;
+            let runtime = relay.runtime_for_thread(peer).unwrap();
+            let errors: Vec<_> = runtime
+                .transcript_views()
+                .into_iter()
+                .filter(|row| row.kind == TranscriptEntryKind::Error)
+                .filter_map(|row| row.text)
+                .collect();
+            assert_eq!(
+                errors,
+                ["You've hit your 5-hour limit · resets 10:10pm"],
+                "one failure, one card on {peer}"
+            );
+            assert_eq!(
+                runtime
+                    .last_turn_failure
+                    .as_ref()
+                    .map(|failure| failure.turn_id.as_str()),
+                Some("turn-1"),
+                "the turn still counts as failed on {peer}"
+            );
         }
     }
 
